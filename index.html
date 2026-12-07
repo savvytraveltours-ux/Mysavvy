@@ -286,6 +286,34 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .busy{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.18);display:grid;place-items:center}
 .busy span{background:var(--surface);color:var(--ink);border-radius:99px;padding:10px 18px;font-weight:700;box-shadow:0 4px 18px rgba(0,0,0,.18)}
 @media (prefers-reduced-motion:no-preference){.primary,.chip,.ghost,.tile{transition:filter .15s,border-color .15s,color .15s}}
+/* 使用说明 + first-login tour */
+.ghost.help{background:var(--accent);border-color:var(--accent);color:#fff;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.ghost.help:hover{color:#fff;filter:brightness(1.1)}
+.help-h{display:flex;align-items:center;gap:12px}
+.help-acc{display:flex;flex-direction:column;gap:10px}
+.help-acc details{background:var(--surface);border:1px solid var(--line);border-radius:18px}
+.help-acc summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:56px;font-weight:700;cursor:pointer}
+.help-acc summary::-webkit-details-marker{display:none}
+.help-acc summary>span:last-child{flex:1}
+.help-acc summary::after{content:"+";font-size:22px;line-height:1;color:var(--ink-2)}
+.help-acc details[open] summary::after{content:"–"}
+.help-i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent)}
+.help-i.k-annual{background:var(--annual-soft);color:var(--annual)}.help-i.k-med{background:var(--med-soft);color:var(--med)}.help-i.k-emg{background:var(--emg-soft);color:var(--emg)}.help-i.k-tour{background:var(--tour-soft);color:var(--tour)}.help-i.k-ok{background:var(--ok-soft);color:var(--ok)}
+.help-steps{margin:0;padding:0 16px 16px;list-style:none;counter-reset:hs;display:flex;flex-direction:column;gap:10px;font-size:16px}
+.help-steps li{counter-increment:hs;display:grid;grid-template-columns:28px 1fr;gap:10px}
+.help-steps li::before{content:counter(hs);width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:14px;display:grid;place-items:center}
+.help-tip{margin:0 16px 16px;background:var(--ok-soft);color:var(--ok);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:600}
+.help-a{padding:0 16px 16px;font-size:16px}
+.help-sec{font-size:14px;font-weight:800;color:var(--ink-2);margin-top:6px}
+@media (max-width:420px){.top .wm{display:none}}
+.tour{position:fixed;inset:0;z-index:50}
+.tour-ring{position:fixed;border-radius:22px;box-shadow:0 0 0 4px #fff,0 0 0 9999px rgba(30,15,12,.62);pointer-events:none}
+.tour-pop{position:fixed;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 32px));background:var(--surface);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:8px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.tour-pop p{color:var(--ink-2);font-size:16px}
+.tour-row{display:flex;align-items:center;gap:8px;margin-top:4px}
+.tour-dots{flex:1;display:flex;gap:6px}.tour-dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.tour-dots i.on{background:var(--accent)}
+.tour-skip{background:none;border:0;color:var(--ink-2);font-weight:700;padding:10px;min-height:44px}
+.tour-next{width:auto;min-height:44px;padding:10px 18px}
 </style>
 
 <div id="app"></div>
@@ -803,8 +831,8 @@ function vRecords(){
 }
 function shell(){
   const u=st.user,isAdmin=inHR(),boss=!isAdmin&&reportsOf(u.u).length>0,n=boss?pendingFor(u.u).length:0;
-  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost" data-act="logout">'+L('登出','Sign out')+'</button></header>';
-  const view={att:vAtt,home:vHome,apply:vApply,done:vDone,approve:vApprovals,cal:vCalendar,admin:vDash,staff:vStaff,records:vRecords,posts:vPosts,newpin:vNewPin}[st.tab]();
+  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(st.tab!=='newpin'?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost" data-act="logout">'+L('登出','Sign out')+'</button></header>';
+  const view={att:vAtt,home:vHome,apply:vApply,done:vDone,approve:vApprovals,cal:vCalendar,admin:vDash,staff:vStaff,records:vRecords,posts:vPosts,newpin:vNewPin,help:vHelp}[st.tab]();
   h+='<main class="wrap'+(isAdmin||st.tab==='att'?' wide':'')+'">'+(st.flash?'<div class="note '+st.flash.k+'" role="status">'+esc(st.flash.t)+'</div>':'')+view+'</main>';
   if(st.tab!=='newpin'){
     const nu=isAdmin||u.viewer?0:unread(u.u);
@@ -815,8 +843,128 @@ function shell(){
   return h;
 }
 const app=document.getElementById('app');
+/* ---------- 使用说明 (in-app user guide) + first-login tour ---------- */
+P.key='<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>';P.plane='<path d="M2 16l20-8-6 13-3-6z"/><path d="M13 15l3-3"/>';P.help='<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>';
+const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}};
+function helpSecs(){
+  const u=st.user,staff=!!u.inLeave,boss=staff&&reportsOf(u.u).length>0,hr=!!u.sup||!u.inLeave;
+  const H=[];
+  H.push({c:'annual',i:'key',t:L('第一次登入 + 换 PIN','First sign-in and your PIN'),s:[
+    [L('打开公司给的 MySavvy 链接。手机可以按「分享 → 加到主画面」，以后像 app 一样打开。','Open the MySavvy link. On your phone, use Share → Add to Home Screen to open it like an app.')],
+    [L('输入你的 username（平时的叫法，全部小写）和 HR 给你的 PIN。','Enter your username (the name we call you, all lowercase) and the PIN HR gave you.')],
+    [L('第一次登入会叫你换一个 4 到 6 位、只有你自己知道的新 PIN。','The first time, you set a new 4 to 6 digit PIN that only you know.')],
+    [L('忘记 PIN？找 Baba、Hui Min 或 Nicholas 帮你重设。','Forgot your PIN? Ask Baba, Hui Min or Nicholas to reset it.')]],
+    tip:L('PIN 不要告诉别人。','Keep your PIN to yourself.')});
+  if(staff){
+  H.push({c:'ok',i:'clock',t:'Check in / Check out',s:[
+    [L('到公司后，在首页的「今天打卡」按 Check in。','When you arrive, tap Check in under Today\'s check-in on Home.')],
+    [L('手机问可不可以用位置，按「允许」。','When your phone asks to use your location, tap Allow.')],
+    [L('放工前再按 Check out。','Tap Check out before you leave.')],
+    [L('下面的「打卡」可以看自己这个月的记录。','Open the Check-in tab to see your records for the month.')]],
+    tip:L('只是记录，不算迟到早退。请假的日子不用打卡。','It is a record only, with no late marks. No need to check in on leave days.')});
+  H.push({c:'annual',i:'plus',t:L('申请 Annual / 半天 / Emergency','Annual, half-day and emergency leave'),s:[
+    [L('首页按「我想放假」，临时有事就按「临时有急事」。','On Home tap I want time off, or Something urgent came up.')],
+    [L('选日期。只放半天就选「只请上午」或「只请下午」（算 0.5 天）。','Pick the dates. For half a day choose Morning only or Afternoon only (counts as 0.5).')],
+    [L('写原因，按「送出申请」。主管会收到 email，你也可以按 WhatsApp 按钮通知他。','Add a reason and tap Send. Your approver gets an email, and you can also tap the WhatsApp button.')],
+    [L('Annual leave 要提前 '+NOTICE+' 天申请。Emergency 不用提前，但会扣 Annual leave。','Annual leave needs '+NOTICE+' days notice. Emergency leave needs none but uses annual leave.')]],
+    tip:L('周末和公司公共假期不会扣假。首页红色卡片看得到你还剩几天。','Weekends and company holidays are not counted. The red card on Home shows what you have left.')});
+  H.push({c:'med',i:'cross',t:L('MC / Hospitalisation 病假','Sick leave (MC) and hospitalisation'),s:[
+    [L('首页按「我生病了」。','On Home tap I am sick.')],
+    [L('选日期，按「上传 MC 照片」，可以直接用手机拍。','Pick the dates and tap Upload MC photo. You can take the photo with your phone.')],
+    [L('住院的话，在「请什么假？」选 Hospitalisation，上传住院证明。','If you were admitted, choose Hospitalisation and upload the hospital letter.')],
+    [L('MC 不扣 Annual leave。首页看得到今年 MC 用了几天。','MC does not use annual leave. Home shows your MC days used this year.')]]});
+  H.push({c:'tour',i:'plane',t:L('带团 + Replacement leave','Leading a tour and replacement leave'),s:[
+    [L('首页按「我要带团」，填团名／目的地和日期，按「记录带团」。','On Home tap I am leading a tour, fill in the tour and dates, then tap Save tour.')],
+    [L('带团不用批准，团队日历上看得到。','No approval needed. It shows on the team calendar.')],
+    [L('周末或公共假期带团的日子，会自动变成 Replacement leave。','Tour days on weekends or public holidays turn into replacement leave.')],
+    [L('Replacement leave 要在 3 个月内用，提前 '+REPL_NOTICE+' 天申请：首页按「用 replacement leave」。','Use replacement leave within 3 months, applying '+REPL_NOTICE+' days ahead: tap Use replacement leave on Home.')]]});
+  H.push({c:'emg',i:'list',t:L('改日期 / 取消申请','Change or cancel a request'),s:[
+    [L('首页往下拉到「我的申请」。','Scroll down to My requests on Home.')],
+    [L('还在等批准：可以直接「改日期」或「取消」。改好会重新送给主管。','Still waiting: tap Change dates or Cancel. A change goes back to your approver.')],
+    [L('已经批准：按「申请取消（要主管同意）」，主管同意后天数会退回来。','Already approved: tap Ask to cancel. Once your approver agrees, the days come back.')]]});
+  H.push({c:'annual',i:'cal',t:L('看团队日历','Team calendar'),s:[
+    [L('按下面的「日历」。','Tap Calendar at the bottom.')],
+    [L('看得到自己团队和主管哪一天放假、带团，还有公共假期。','See when your team and approver are on leave or on tour, plus public holidays.')]]});
+  }
+  if(boss){
+  H.push({boss:1,c:'ok',i:'tick',t:L('批假（主管）','Approving leave (managers)'),s:[
+    [L('有人申请时，你会收到 email，首页也会出现黄色提醒，下面多一个「批准」。','When someone applies you get an email, a yellow note appears on Home, and there is an Approve tab.')],
+    [L('打开申请，看日期、原因和 MC 照片，同一段日期还有谁请假也会显示。','Open the request to see dates, reason, MC photo and who else is off then.')],
+    [L('按「批准」，或「不批准」并写原因。同事会收到 email。','Tap Approve, or Reject with a reason. They get an email.')],
+    [L('同事要取消已批准的假，也在这里按「同意取消」或「不同意取消」。','Requests to cancel approved leave come here too: Agree or Do not agree.')]]});
+  H.push({boss:1,c:'med',i:'clock',t:L('团队打卡 + 月报表（主管）','Team check-ins and monthly report (managers)'),s:[
+    [L('按「打卡」，下面是「我团队的打卡」：今天谁到了、谁在外面、谁请假。','In the Check-in tab, My team\'s check-ins shows who is in, outside or on leave today.')],
+    [L('点同事名字看他整个月的记录，点地点可以在 Google Maps 打开。','Tap a name for their month; tap a place to open it in Google Maps.')],
+    [L('左右箭头换月份，按「⬇ 下载本月总表（Excel）」拿月报表。','Use the arrows to change month, then tap Monthly summary (Excel) to download the report.')]],
+    tip:L('只是记录，不算迟到早退。','Records only, no late marks.')});
+  }
+  if(hr){
+  H.push({boss:1,c:'annual',i:'people',t:L('HR / 管理','HR and admin'),s:[
+    [st.user.inLeave?L('按右上角「HR」进入管理画面，按「← 我的」回到自己的首页。','Tap HR at the top to open the admin view; tap ← Mine to go back.'):L('你一登入就是管理画面。','You open straight into the admin view.')],
+    [L('「总览」看今天谁放假、等批准的申请和最近的动态。','Overview shows who is off today, pending requests and recent activity.')],
+    [L('「记录」看全部申请和 MC 照片，「打卡」看全公司报表和下载每月 Excel。','Records has every request and MC photo; Check-ins has the company report and monthly Excel.')],
+    [L('「同事」找同事看余额，同事忘记 PIN 就按「重设 PIN」（Baba、Hui Min、Nicholas）。','Staff shows balances; tap Reset PIN when someone forgets theirs (Baba, Hui Min, Nicholas).')],
+    [L('加新同事、改假期天数、标记离职：在 Google Sheet 的「同事」分页改。','Add staff, change leave days or mark someone as left in the Google Sheet 同事 tab.')]]});
+  }
+  return H;
+}
+const FAQ=()=>[
+  [L('Check in 时位置读不到？','Location does not work at check-in?'),L('去手机「设定」，让 Safari 或 Chrome 可以用位置，再按一次 Check in。在公司外面也可以打卡，会记录成「外面」。','In your phone Settings, allow Safari or Chrome to use location, then tap Check in again. Checking in outside the office is fine; it is recorded as outside.')],
+  [L('按错假了怎么办？','Applied for the wrong leave?'),L('还没批准就自己取消再重新申请；已经批准就按「申请取消」。','If it is still waiting, cancel and apply again. If approved, tap Ask to cancel.')],
+  [L('忘记 PIN 或输错太多次？','Forgot your PIN or got locked out?'),L('输错太多次要等 10 分钟。忘记了就找 Baba、Hui Min 或 Nicholas 重设。','After too many wrong tries, wait 10 minutes. If you forgot it, ask Baba, Hui Min or Nicholas to reset it.')],
+  [L('还有问题？','Still stuck?'),L('WhatsApp HR 或你的主管。','WhatsApp HR or your approver.')]
+];
+function vHelp(){
+  const back=inHR()?'admin':'home';
+  let h='<section class="stack"><div class="help-h"><button class="ghost" data-act="tab" data-tab="'+back+'" aria-label="'+L('返回','Back')+'">←</button><h1>'+L('使用说明','How to use MySavvy')+'</h1></div><p class="hint">'+L('点一个题目看步骤。','Tap a topic to see the steps.')+'</p>';
+  const secs=helpSecs();let bossHead=false;
+  h+='<div class="help-acc">'+secs.map((x,n)=>{
+    let pre='';if(x.boss&&!bossHead){bossHead=true;pre='<p class="help-sec">'+L('主管 / 管理','Managers and admin')+'</p>';}
+    return pre+'<details'+(n===0&&!st.helpOpen?' open':'')+'><summary><span class="help-i k-'+x.c+'">'+ic(x.i,20)+'</span><span>'+x.t+'</span></summary><ol class="help-steps">'+x.s.map(s=>'<li>'+s[0]+'</li>').join('')+'</ol>'+(x.tip?'<p class="help-tip">'+x.tip+'</p>':'')+'</details>';}).join('')+'</div>';
+  h+='<p class="help-sec">'+L('常见问题','Common questions')+'</p><div class="help-acc">'+FAQ().map(f=>'<details><summary><span>'+f[0]+'</span></summary><p class="help-a">'+f[1]+'</p></details>').join('')+'</div>';
+  if(!inHR()&&st.user.inLeave)h+='<button class="ghost" data-act="tourAgain" style="align-self:flex-start">'+L('再看一次导览','Show the tour again')+'</button>';
+  return h+'</section>';
+}
+/* first-login tour: 3 steps, shown once per person on this phone */
+let tourStep=-1,tourEl=null;
+const TOUR=()=>[
+  ['.clock',L('每天打卡','Check in every day'),L('到公司按 Check in，放工按 Check out。只是记录。','Tap Check in when you arrive and Check out when you leave. It is a record only.')],
+  ['.tiles',L('请假在这里','Apply for leave here'),L('想放假、生病、急事、带团，按对应的格子就可以。','Tap the box that fits: time off, sick, urgent or a tour.')],
+  ['[data-act="help"]',L('不会用？按这里','Need help? Tap here'),L('随时按「？使用说明」看一步一步的教学。','Tap Help any time for step-by-step guides.')]
+];
+function maybeTour(){
+  if(tourStep>=0){placeTour();return;}
+  if(!st.user||st.tab!=='home'||inHR()||!st.user.inLeave||st.busy||st.done)return;
+  if(LS('mysavvy-tour-'+st.user.u))return;
+  tourStep=0;placeTour(true);
+}
+function endTour(){
+  if(st.user)LS('mysavvy-tour-'+st.user.u,'1');
+  tourStep=-1;if(tourEl){tourEl.remove();tourEl=null;}
+}
+function placeTour(scroll){
+  const steps=TOUR(),t=steps[tourStep],el=st.tab==='home'?document.querySelector(t[0]):null;
+  if(!el){endTour();return;}
+  if(!tourEl){
+    tourEl=document.createElement('div');tourEl.className='tour';tourEl.setAttribute('role','dialog');tourEl.setAttribute('aria-modal','true');
+    tourEl.addEventListener('click',e=>{const b=e.target.closest('[data-tour]');if(!b)return;
+      if(b.dataset.tour==='skip'||tourStep>=TOUR().length-1)endTour();else{tourStep++;placeTour(true);}});
+    document.body.appendChild(tourEl);
+  }
+  if(scroll)el.scrollIntoView({block:'center',behavior:'auto'});
+  const r=el.getBoundingClientRect(),vh=window.innerHeight,pad=6;
+  const pop='<div class="tour-pop" style="'+(r.bottom+200<vh?'top:'+(r.bottom+pad+12)+'px':'bottom:'+Math.max(12,vh-r.top+pad+12)+'px')+'"><h2>'+t[1]+'</h2><p>'+t[2]+'</p><div class="tour-row"><span class="tour-dots">'+steps.map((_,i)=>'<i'+(i===tourStep?' class="on"':'')+'></i>').join('')+'</span><button class="tour-skip" data-tour="skip">'+L('跳过','Skip')+'</button><button class="primary tour-next" data-tour="next">'+(tourStep<steps.length-1?L('下一步','Next'):L('开始用','Got it'))+'</button></div></div>';
+  tourEl.setAttribute('aria-label',t[1]);
+  tourEl.innerHTML='<div class="tour-ring" style="left:'+(r.left-pad)+'px;top:'+(r.top-pad)+'px;width:'+(r.width+pad*2)+'px;height:'+(r.height+pad*2)+'px"></div>'+pop;
+  const nx=tourEl.querySelector('.tour-next');if(nx)nx.focus({preventScroll:true});
+}
+addEventListener('resize',()=>{if(tourStep>=0)placeTour();});
+addEventListener('scroll',()=>{if(tourStep>=0)placeTour();},{passive:true});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&tourStep>=0)endTour();});
 function render(){
   app.innerHTML=(st.user?shell():vLogin())+(st.busy&&st.user?'<div class="busy" role="status"><span>'+L('储存中…','Saving…')+'</span></div>':'');
+  if(!st.user&&tourStep>=0){tourStep=-1;if(tourEl){tourEl.remove();tourEl=null;}}
+  requestAnimationFrame(maybeTour);
 }
 function go(tab){st.tab=tab;st.attU=null;st.attAnyway=false;st.rej=null;st.posting=false;st.delAsk=null;st.edit=null;st.editMsg='';if(tab==='apply'&&!st.form){st.form=newForm('annual');st.touched=false;}render();window.scrollTo(0,0);}
 function afterSignIn(must){
@@ -926,6 +1074,8 @@ document.addEventListener('click',function(e){
   else if(a==='logout'){const t=TOKEN;api('logout',{token:t}).catch(()=>{});st.flash=null;signedOut('');}
   else if(a==='hr'){st.hr=!st.hr;st.flash=null;st.pinMsg='';go(st.hr?'admin':'home');}
   else if(a==='tab'){st.flash=null;st.done=null;go(b.dataset.tab);}
+  else if(a==='help'){st.flash=null;st.done=null;go('help');}
+  else if(a==='tourAgain'){if(st.user)try{localStorage.removeItem('mysavvy-tour-'+st.user.u);}catch(err){}st.flash=null;go('home');}
   else if(a==='start'){st.flash=null;st.form=newForm(b.dataset.type);st.touched=false;go('apply');}
   else if(a==='back'||a==='doneHome'){st.done=null;st.form=null;go('home');}
   else if(a==='type'){const keep=st.form.reason;st.form=newForm(b.dataset.type);st.form.reason=keep;st.touched=false;render();}
