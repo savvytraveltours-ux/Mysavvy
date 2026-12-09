@@ -1,5 +1,13 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>MySavvy</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#9A110B">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MySavvy">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: a phone-app column. Greeting, one red balance card, three big "what happened" buttons, bottom tab bar. */
@@ -348,6 +356,12 @@ const prevWork=d=>{let x=new Date(d);while(!isWork(x))x=addDays(x,-1);return x;}
 const addWork=(d,n)=>{let x=new Date(d),k=0;while(k<n){x=addDays(x,1);if(isWork(x))k++;}return x;};
 const workBetween=(a,b)=>{let n=0;for(let x=new Date(a);x<=b;x=addDays(x,1))if(isWork(x))n++;return n;};
 let NOTICE=14,YEAR=TODAY.getFullYear(),EARLIEST=addDays(TODAY,NOTICE);
+
+/* ---------- phone app (PWA): add to home screen ---------- */
+const IS_APP=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+let INSTALL=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();INSTALL=e;});
+if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 
 /* ---------- connection to the Google Sheet (Apps Script web app) ---------- */
 const API_URL='https://script.google.com/macros/s/AKfycbxzpruhVwtt_7Gt-lMnMzt-JqroYrYDtLsTEVIO_hAyFo4FsRL5K6KVuqOMb9Rykxyn1g/exec';
@@ -909,6 +923,17 @@ function helpSecs(){
     [L('第一次登入会叫你换一个 4 到 6 位、只有你自己知道的新 PIN。','The first time, you set a new 4 to 6 digit PIN that only you know.')],
     [L('忘记 PIN？找 Baba、Hui Min 或 Nicholas 帮你重设。','Forgot your PIN? Ask Baba, Hui Min or Nicholas to reset it.')]],
     tip:L('PIN 不要告诉别人。','Keep your PIN to yourself.')});
+  H.push({c:'tour',i:'home',t:L('把 MySavvy 放到手机主画面（像 app 一样）','Put MySavvy on your phone like an app'),s:
+    (IS_APP?[[L('你现在已经是用 app 打开了 👍','You are already using the app 👍')]]:
+    /iPhone|iPad|iPod/.test(navigator.userAgent)?[
+    [L('用 Safari 打开 MySavvy 网址。','Open the MySavvy link in Safari.')],
+    [L('按下面的「分享」按钮（方框加向上箭头）。','Tap the Share button (a box with an arrow pointing up).')],
+    [L('往下滑，按「加入主画面 / Add to Home Screen」，再按「加入」。','Scroll down, tap Add to Home Screen, then Add.')],
+    [L('主画面会有红色 Savvy 的 MySavvy icon，以后按它就打开。','A red Savvy MySavvy icon appears on your home screen. Tap it to open.')]]:[
+    [L('用 Chrome 打开 MySavvy 网址。','Open the MySavvy link in Chrome.')],
+    [L('按右上角 ⋮，再按「安装应用 / Install app」或「加到主画面」。','Tap ⋮ at the top right, then Install app or Add to Home screen.')],
+    [L('主画面会有红色 Savvy 的 MySavvy icon，以后按它就打开。','A red Savvy MySavvy icon appears on your home screen. Tap it to open.')]]),
+    tip:L('只要做一次。登入会记住，更新也会自动拿到。iPhone 一定要用 Safari 加。','Do it once. You stay signed in and updates come automatically. On iPhone it must be added from Safari.')});
   if(staff){
   H.push({c:'ok',i:'clock',t:'Check in / Check out',s:[
     [L('到公司后，在首页的「今天打卡」按 Check in。','When you arrive, tap Check in under Today\'s check-in on Home.')],
@@ -977,6 +1002,7 @@ function vHelp(){
     let pre='';if(x.boss&&!bossHead){bossHead=true;pre='<p class="help-sec">'+L('主管 / 管理','Managers and admin')+'</p>';}
     return pre+'<details'+(n===0&&!st.helpOpen?' open':'')+'><summary><span class="help-i k-'+x.c+'">'+ic(x.i,20)+'</span><span>'+x.t+'</span></summary><ol class="help-steps">'+x.s.map(s=>'<li>'+s[0]+'</li>').join('')+'</ol>'+(x.tip?'<p class="help-tip">'+x.tip+'</p>':'')+'</details>';}).join('')+'</div>';
   h+='<p class="help-sec">'+L('常见问题','Common questions')+'</p><div class="help-acc">'+FAQ().map(f=>'<details><summary><span>'+f[0]+'</span></summary><p class="help-a">'+f[1]+'</p></details>').join('')+'</div>';
+  if(INSTALL&&!IS_APP)h+='<button class="primary" data-act="install">'+L('安装 MySavvy app','Install the MySavvy app')+'</button>';
   if(!inHR()&&st.user.inLeave)h+='<button class="ghost" data-act="tourAgain" style="align-self:flex-start">'+L('再看一次导览','Show the tour again')+'</button>';
   return h+'</section>';
 }
@@ -1151,6 +1177,7 @@ document.addEventListener('click',function(e){
   else if(a==='tog'){b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));}
   else if(a==='pick'){b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));if(b.parentNode.dataset.group==='ptype')document.getElementById('evBox').hidden=b.dataset.v!=='event';}
   else if(a==='resetPin'){const who=byU[b.dataset.u];if(!who)return;st.pinMsg='';act('resetPin',{u:who.u},function(r){st.pinMsg=L(who.nick+' 的临时 PIN 是 '+r.pin+'，请私下告诉他。他登入后要换成自己的 PIN。',who.nick+"'s temporary PIN is "+r.pin+'. Tell them privately. They choose their own PIN after signing in.');});}
+  else if(a==='install'&&INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;render();});}
   else if(a==='punch'){doPunch();}
   else if(a==='pickAt'&&st.pick){keepNote();st.pick.at=b.dataset.v;st.pick.err='';render();}
   else if(a==='pickWhy'&&st.pick){keepNote();st.pick.reason=b.dataset.v;st.pick.err='';render();const n=document.getElementById('pick-note');if(n&&b.dataset.v==='other')n.focus();}
