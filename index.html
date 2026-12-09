@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>MySavvy</title>
+<meta name="mysavvy-build" content="2026-12-09.4">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -1111,10 +1112,11 @@ const TOUR=()=>[
   ['[data-act="help"]',L('不会用？按这里','Need help? Tap here'),L('随时按「？使用说明」看一步一步的教学。','Tap Help any time for step-by-step guides.')]
 ];
 /* ---------- 新功能 alert: shown once per person after an update ----------
-   EVERY UPDATE: (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
+   EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
   {v:'2026-12-09.2',items:[   /* .2 = second update on the same day */
     ['bell',L('手机通知 🔔','Phone notifications 🔔'),L('首页按「🔔 开启通知」。有人请假会通知主管，批准或没批准会通知你，晚上 7pm 还没 Check out 也会提醒你。iPhone 要先把 MySavvy 加到主画面。','Tap 🔔 Turn on on Home. Managers are told when someone applies, you are told when your leave is decided, and you get a reminder at 7pm if you forgot to check out. On iPhone, add MySavvy to your home screen first.')],
+    ['list',L('MySavvy 会自动更新','MySavvy updates itself'),L('不用登出。每次回到 MySavvy，如果有新版本，它会自己重新载入，你就会看到新功能。','No need to sign out. When you come back to MySavvy and there is a new version, it reloads by itself so you get the new features.')],
     ['home',L('Huawei 手机：用华为浏览器加到桌面','Huawei phones: add from Huawei Browser'),L('Huawei / Honor 手机请用「华为浏览器」→「添加到桌面」，才会有红色 MySavvy logo。没有 Google 服务的手机收不到通知，email 和 WhatsApp 照旧。','On Huawei / Honor phones use Huawei Browser → Add to home screen to get the red MySavvy logo. Phones without Google services cannot get notifications; email and WhatsApp still work.')],
     ['home',L('修好：iPhone 下面的菜单跑到中间','Fixed: bottom menu floating mid-screen on iPhone'),L('从主画面打开 MySavvy 时，菜单会好好留在最下面。','When you open MySavvy from the home screen, the menu now stays at the bottom.')]]},
   {v:'2026-12-09',items:[
@@ -1341,6 +1343,20 @@ render();
   try{const how=await reloadData();st.boot=false;if(how==='out'){render();return;}afterSignIn(how==='must');}
   catch(e){st.boot=false;st.loginErr=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
 })();
+/* Staff often keep MySavvy open for days (no sign-out, app left in the background).
+   When they come back to it, check if a newer version was uploaded and reload so they get it
+   (and see the 「MySavvy 更新了」 alert). BUILD is read from the mysavvy-build meta tag at the top; bump that tag on every upload. */
+const BUILD=(document.querySelector('meta[name="mysavvy-build"]')||{}).content||'';let lastVerCheck=Date.now();
+function checkNewVersion(){
+  if(Date.now()-lastVerCheck<5*60000||st.busy||st.tab==='apply'||st.tab==='newpin'||st.pick)return;
+  lastVerCheck=Date.now();
+  fetch('./index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
+    const m=/name="mysavvy-build" content="([^"]+)"/.exec(t);
+    if(m&&BUILD&&m[1]!==BUILD&&!st.busy&&st.tab!=='apply'&&st.tab!=='newpin'&&!st.pick)location.reload();
+  }).catch(()=>{});
+}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkNewVersion();});
+setInterval(function(){if(document.visibilityState==='visible')checkNewVersion();},30*60000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&st.user&&!st.busy&&TOKEN&&st.tab!=='apply'&&st.tab!=='newpin')reloadData().then(h=>{if(h==='ok')render();}).catch(()=>{});});
 })();
 </script>
