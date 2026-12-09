@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-09.4">
+<meta name="mysavvy-build" content="2026-12-09.5">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -480,6 +480,7 @@ function loadData(d){
     mc:r.mc&&!/^cal:/.test(r.mc)?{name:'MC',url:/^https:\/\//.test(r.mc)?r.mc:''}:null,status:r.status,by:r.by||null,note:r.note||'',at:stampMs(r.at)||0,dAt:stampMs(r.dAt),cAt:r.status==='cancelled'?stampMs(r.dAt):null})).filter(r=>byU[r.u]);
   att=d.att.filter(a=>byU[a.u]).map(a=>({u:a.u,date:a.date,in:Object.assign({t:stampMs(a.date+' '+a.in.time)},placeFromSheet(a.in)),out:a.out?Object.assign({t:stampMs(a.date+' '+a.out.time)},placeFromSheet(a.out)):null}));
   st.user=byU[d.me.u]||null;
+  st.needProf=!d.me.prof;st.myEmail=d.me.email||'';
 }
 
 /* ---------- state + words ---------- */
@@ -801,12 +802,14 @@ function vLogin(){
   '<div class="stack"><h1>My<span>Savvy</span></h1><p class="sub-name">'+L('同事专区 · Savvy Team Space','Savvy Team Space · 同事专区')+'</p></div>';
   if(!API_READY)return h+'<div class="note warn">'+L('MySavvy 还没接上 Google Sheet。请把部署后的网址填进网页里的 API_URL。','MySavvy is not connected to the Google Sheet yet. Put the deployment URL into API_URL in this page.')+'</div></main>';
   if(st.boot)return h+'<p class="hint" style="text-align:center">'+L('载入中…','Loading…')+'</p></main>';
+  if(st.forgot)return h+vForgot()+'</main>';
   return h+'<form id="loginForm" class="stack" autocomplete="off">'+
   '<div class="field"><label for="in-user">'+L('你的 username','Your username')+'</label><input id="in-user" type="text" autocapitalize="none" autocomplete="username" spellcheck="false"></div>'+
   '<div class="field"><label for="in-pin">PIN</label><input id="in-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></div>'+
   (st.loginErr?'<div class="note bad" role="alert">'+esc(st.loginErr)+'</div>':'')+
   '<button class="primary" type="submit"'+(st.busy?' disabled':'')+'>'+(st.busy?L('登入中…','Signing in…'):L('登入','Sign in'))+'</button>'+
-  '<p class="hint" style="text-align:center">'+L('第一次登入用 HR 给你的临时 PIN。忘记 PIN？找 Baba、Hui Min 或 Nicholas 帮你重设。','First time? Use the temporary PIN you were given. Forgot your PIN? Ask Baba, Hui Min or Nicholas to reset it.')+'</p></form></main>';
+  '<button class="link" type="button" data-act="forgot" style="align-self:center;font-weight:700">'+L('忘记 PIN？','Forgot your PIN?')+'</button>'+
+  '<p class="hint" style="text-align:center">'+L('第一次登入用 HR 给你的临时 PIN。','First time? Use the temporary PIN you were given.')+'</p></form></main>';
 }
 function vHome(){
   const u=st.user,us=usage(u.u),n=reportsOf(u.u).length?pendingFor(u.u).length:0;
@@ -971,6 +974,37 @@ function vStaff(){
   list.forEach(p=>{const us=p.inLeave?usage(p.u):null;h+='<div class="row" data-n="'+esc((p.nick+' '+p.name+' '+p.u+' '+p.team).toLowerCase())+'"><span class="av sm">'+esc(p.nick.charAt(0))+'</span><div class="row-b"><span><b>'+esc(p.nick)+'</b> <code>'+esc(p.u)+'</code>'+(p.sup?'<span class="tag t-pin">super admin</span>':'')+(p.needPin?'<span class="tag t-off">'+L('还没设定自己的 PIN','No own PIN yet')+'</span>':'')+'</span><small>'+(p.name!==p.nick?esc(p.name)+' · ':'')+esc(p.team)+(p.inLeave?' · '+L('批假：','Approver: ')+(p.ap.length?esc(apNames(p)):L('自动批准','automatic')):'')+'</small>'+(us?'<small class="num">'+L('Annual 剩 ','Annual left ')+fmtN(us.remain)+' / '+fmtN(us.ent)+' · '+L('已用 ','used ')+fmtN(us.used)+' · MC '+fmtN(us.mc)+' / '+us.mcLimit+' · Replacement '+fmtN(us.repl)+' · Emergency '+fmtN(us.emg)+(p.join?' · '+L('入职 ','joined ')+esc(p.join):'')+'</small>':'')+'</div><button class="ghost" data-act="resetPin" data-u="'+esc(p.u)+'">'+L('重设 PIN','Reset PIN')+'</button></div>';});
   return h+'</div></section>';
 }
+
+/* ---------- forgot PIN (code by email) + one-time profile (phone + email) ---------- */
+const codeField=(id)=>'<div class="field"><label for="'+id+'">'+L('6 位数验证码','6-digit code')+'</label><input id="'+id+'" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="letter-spacing:.4em;font-size:22px;text-align:center"></div>';
+const errBox=m=>m?'<div class="note bad" role="alert">'+esc(m)+'</div>':'';
+function vForgot(){
+  const f=st.forgot;
+  if(f.step===1)return '<form id="forgotForm" class="stack" autocomplete="off"><section class="hello"><h1 style="font-size:24px">'+L('忘记 PIN','Forgot your PIN')+'</h1><p>'+L('输入你的 username，我们会发验证码到你确认过的 email。','Enter your username and we will email a code to the address you confirmed.')+'</p></section>'+
+    '<div class="field"><label for="fg-u">'+L('你的 username','Your username')+'</label><input id="fg-u" type="text" autocapitalize="none" spellcheck="false" value="'+esc(f.u||'')+'"></div>'+errBox(f.err)+
+    '<button class="primary" type="submit"'+(st.busy?' disabled':'')+'>'+(st.busy?L('发送中…','Sending…'):L('发验证码到我的 email','Email me a code'))+'</button>'+
+    '<button class="link" type="button" data-act="forgotBack" style="align-self:center">'+L('← 回去登入','← Back to sign in')+'</button></form>';
+  return '<form id="forgot2Form" class="stack" autocomplete="off"><section class="hello"><h1 style="font-size:24px">'+L('设新 PIN','Set a new PIN')+'</h1><p>'+L('验证码已发到 ','We sent a code to ')+'<b>'+esc(f.to)+'</b>'+L('（'+10+' 分钟有效，也看看 spam）。',' (valid 10 minutes; check spam too).')+'</p></section>'+
+    codeField('fg-code')+
+    '<div class="field"><label for="fg-p1">'+L('新 PIN（4 到 6 位数字）','New PIN (4 to 6 digits)')+'</label><input id="fg-p1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div>'+
+    '<div class="field"><label for="fg-p2">'+L('再输入一次新 PIN','Type the new PIN again')+'</label><input id="fg-p2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div>'+errBox(f.err)+
+    '<button class="primary" type="submit"'+(st.busy?' disabled':'')+'>'+(st.busy?L('储存中…','Saving…'):L('确认，登入','Save and sign in'))+'</button>'+
+    '<button class="link" type="button" data-act="forgotResend" style="align-self:center">'+L('没收到？重发验证码','Did not get it? Send again')+'</button>'+
+    '<button class="link" type="button" data-act="forgotBack" style="align-self:center">'+L('← 回去登入','← Back to sign in')+'</button></form>';
+}
+function vProfile(){
+  const p=st.prof||(st.prof={step:1,phone:'',email:st.myEmail||'',err:''});
+  if(p.step===1)return '<form id="profForm" class="stack" style="gap:16px" novalidate><section class="hello"><h1>'+L('先完善你的资料','First, confirm your details')+'</h1><p>'+L('只需做一次。忘记 PIN 时会用这个 email 收验证码，电话用在 WhatsApp 通知。','You only do this once. If you forget your PIN, a code goes to this email; your phone is used for WhatsApp messages.')+'</p></section>'+
+    '<div class="field"><label for="pf-ph1">'+L('手机号码','Mobile number')+'</label><input id="pf-ph1" type="tel" inputmode="tel" placeholder="012-345 6789" value="'+esc(p.phone)+'"></div>'+
+    '<div class="field"><label for="pf-ph2">'+L('再输入一次手机号码','Type your mobile number again')+'</label><input id="pf-ph2" type="tel" inputmode="tel" placeholder="012-345 6789" value="'+esc(p.phone)+'"></div>'+
+    '<div class="field"><label for="pf-em">'+L('你的 Email','Your email')+'</label><input id="pf-em" type="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="name@gmail.com" value="'+esc(p.email)+'"></div>'+errBox(p.err)+
+    '<button class="primary" type="submit"'+(st.busy?' disabled':'')+'>'+(st.busy?L('发送中…','Sending…'):L('发验证码到这个 email','Email me a code'))+'</button>'+
+    '<div class="note warn">'+L('资料没完成前，不能使用 MySavvy。','You need to finish this before using MySavvy.')+'</div></form>';
+  return '<form id="prof2Form" class="stack" style="gap:16px" novalidate><section class="hello"><h1>'+L('输入验证码','Enter the code')+'</h1><p>'+L('我们已发 6 位数验证码到 ','We sent a 6-digit code to ')+'<b>'+esc(p.to)+'</b>'+L('（10 分钟有效，也看看 spam）。',' (valid 10 minutes; check spam too).')+'</p></section>'+
+    codeField('pf-code')+errBox(p.err)+
+    '<button class="primary" type="submit"'+(st.busy?' disabled':'')+'>'+(st.busy?L('储存中…','Saving…'):L('确认','Confirm'))+'</button>'+
+    '<button class="link" type="button" data-act="profBack" style="align-self:center">'+L('没收到？重发 / 改 email','Did not get it? Resend or change email')+'</button></form>';
+}
 function vNewPin(){
   return '<form id="pinForm" class="stack" style="gap:18px" novalidate><section class="hello"><h1>'+L('设定你的新 PIN','Set your new PIN')+'</h1><p>'+L('你现在用的是临时 PIN。请换成只有你自己知道的 4 到 6 位数字，以后用新的 PIN 登入。','You are using a temporary PIN. Change it to 4 to 6 digits that only you know, and use it from now on.')+'</p></section><div class="field"><label for="np1">'+L('新的 PIN','New PIN')+'</label><input id="np1" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><div class="field"><label for="np2">'+L('再输入一次','Type it again')+'</label><input id="np2" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><div class="note bad" id="pinErr" role="alert" hidden></div><button class="primary" type="submit">'+L('储存新 PIN','Save new PIN')+'</button></form>';
 }
@@ -981,10 +1015,10 @@ function vRecords(){
 }
 function shell(){
   const u=st.user,isAdmin=inHR(),boss=!isAdmin&&reportsOf(u.u).length>0,n=boss?pendingFor(u.u).length:0;
-  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(st.tab!=='newpin'?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost" data-act="logout">'+L('登出','Sign out')+'</button></header>';
-  const view={att:vAtt,home:vHome,apply:vApply,done:vDone,approve:vApprovals,cal:vCalendar,admin:vDash,staff:vStaff,records:vRecords,posts:vPosts,newpin:vNewPin,help:vHelp}[st.tab]();
+  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(st.tab!=='newpin'&&st.tab!=='profile'?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost" data-act="logout">'+L('登出','Sign out')+'</button></header>';
+  const view={att:vAtt,home:vHome,apply:vApply,done:vDone,approve:vApprovals,cal:vCalendar,admin:vDash,staff:vStaff,records:vRecords,posts:vPosts,newpin:vNewPin,profile:vProfile,help:vHelp}[st.tab]();
   h+='<main class="wrap'+(isAdmin||st.tab==='att'?' wide':'')+'">'+(st.flash?'<div class="note '+st.flash.k+'" role="status">'+esc(st.flash.t)+'</div>':'')+view+'</main>';
-  if(st.tab!=='newpin'){
+  if(st.tab!=='newpin'&&st.tab!=='profile'){
     const nu=isAdmin||u.viewer?0:unread(u.u);
     const tabs=isAdmin?[['admin','home',L('总览','Overview')],['att','clock',L('打卡','Check-ins')],['cal','cal',L('日历','Calendar')],['staff','people',L('同事','Staff')],['records','list',L('记录','Records')]]:[['home','home',L('首页','Home')],['att','clock',L('打卡','Check-in')],['apply','plus',L('请假','Apply')]].concat(boss?[['approve','tick',L('批准','Approve')]]:[]).concat([['cal','cal',L('日历','Calendar')]]);
     const cur=st.tab==='done'?'home':st.tab;
@@ -1003,7 +1037,9 @@ function helpSecs(){
     [L('打开公司给的 MySavvy 链接。手机可以按「分享 → 加到主画面」，以后像 app 一样打开。','Open the MySavvy link. On your phone, use Share → Add to Home Screen to open it like an app.')],
     [L('输入你的 username（平时的叫法，全部小写）和 HR 给你的 PIN。','Enter your username (the name we call you, all lowercase) and the PIN HR gave you.')],
     [L('第一次登入会叫你换一个 4 到 6 位、只有你自己知道的新 PIN。','The first time, you set a new 4 to 6 digit PIN that only you know.')],
-    [L('忘记 PIN？找 Baba、Hui Min 或 Nicholas 帮你重设。','Forgot your PIN? Ask Baba, Hui Min or Nicholas to reset it.')]],
+    [L('接着填你的手机号码（打两次）和自己的 email，输入 email 收到的 6 位数验证码确认。只做一次。','Next, enter your mobile number (twice) and your own email, then type the 6-digit code we email you. You only do this once.')],
+    [L('忘记 PIN？登入页按「忘记 PIN？」→ 输入 username → 输入 email 收到的验证码，自己设新 PIN。','Forgot your PIN? On the sign-in page tap Forgot your PIN? → enter your username → type the code from your email and set a new PIN.')],
+    [L('收不到 email？看看 spam。还是不行就找 Baba、Hui Min 或 Nicholas 帮你重设。','No email? Check spam. Still stuck? Ask Baba, Hui Min or Nicholas to reset it.')]],
     tip:L('PIN 不要告诉别人。','Keep your PIN to yourself.')});
   H.push({c:'tour',i:'home',t:L('把 MySavvy 放到手机主画面（像 app 一样）','Put MySavvy on your phone like an app'),s:
     (IS_APP?[[L('你现在已经是用 app 打开了 👍','You are already using the app 👍')]]:
@@ -1087,8 +1123,9 @@ const FAQ=()=>[
   [L('收不到通知？','Not getting notifications?'),L('① iPhone 一定要从主画面的 MySavvy icon 打开，在 Safari 里开不到。② 去手机「设定」→ 通知，确定 MySavvy（或 Chrome）是允许的。③ 打开「？使用说明」→「开启手机通知」再按一次。换手机或清除浏览器资料后要重新开。','1. On iPhone, open MySavvy from the home-screen icon; it does not work inside Safari. 2. In phone Settings → Notifications, make sure MySavvy (or Chrome) is allowed. 3. Open Help → Turn on phone notifications and tap Turn on again. After a new phone or clearing browser data, turn it on again.')],
   [L('Huawei 手机的 icon 是灰色「G」？收不到通知？','Huawei phone shows a grey "G" icon, or no notifications?'),L('没有 Google 服务的 Huawei / Honor 手机，Chrome 只能做快捷方式，也收不到通知。请删掉那个 icon，改用「华为浏览器」打开 MySavvy →「添加到桌面」，就有红色 logo。通知方面照旧用 email 和 WhatsApp。','Huawei / Honor phones without Google services can only make a Chrome shortcut and cannot get notifications. Delete that icon, open MySavvy in Huawei Browser → Add to home screen for the red logo. You still get email and WhatsApp alerts.')],
   [L('下面的菜单跑到画面中间？','The bottom menu is in the middle of the screen?'),L('iPhone 打字后偶尔会这样，现在已经自动修正。如果还看到，往上或往下滑一下，或关掉 MySavvy 再打开。','This can happen on iPhone after typing; MySavvy now fixes it automatically. If you still see it, scroll a little, or close and reopen MySavvy.')],
+  [L('要换手机号码或 email？','Need to change your mobile number or email?'),L('请告诉 HR，在 Sheet 同事 tab 改。','Tell HR; they change it in the staff sheet.')],
   [L('按错假了怎么办？','Applied for the wrong leave?'),L('还没批准就自己取消再重新申请；已经批准就按「申请取消」。','If it is still waiting, cancel and apply again. If approved, tap Ask to cancel.')],
-  [L('忘记 PIN 或输错太多次？','Forgot your PIN or got locked out?'),L('输错太多次要等 10 分钟。忘记了就找 Baba、Hui Min 或 Nicholas 重设。','After too many wrong tries, wait 10 minutes. If you forgot it, ask Baba, Hui Min or Nicholas to reset it.')],
+  [L('忘记 PIN 或输错太多次？','Forgot your PIN or got locked out?'),L('输错太多次要等 10 分钟。忘记了就在登入页按「忘记 PIN？」，验证码会发到你确认过的 email（也看看 spam），自己设新 PIN。还没确认 email 或收不到，就找 Baba、Hui Min 或 Nicholas 重设。','After too many wrong tries, wait 10 minutes. If you forgot it, tap Forgot your PIN? on the sign-in page; a code goes to the email you confirmed (check spam) and you set a new PIN. If you have not confirmed an email or get nothing, ask Baba, Hui Min or Nicholas.')],
   [L('还有问题？','Still stuck?'),L('WhatsApp HR 或你的主管。','WhatsApp HR or your approver.')]
 ];
 function vHelp(){
@@ -1114,6 +1151,9 @@ const TOUR=()=>[
 /* ---------- 新功能 alert: shown once per person after an update ----------
    EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
+  {v:'2026-12-09.3',items:[
+    ['key',L('忘记 PIN 可以自己重设 🔑','Reset your own PIN 🔑'),L('登入页按「忘记 PIN？」，验证码发到你的 email，自己设新 PIN，不用再找人。','Tap Forgot your PIN? on the sign-in page. We email you a code and you set a new PIN yourself.')],
+    ['people',L('请先确认电话和 email','Please confirm your phone and email'),L('登入后会请你填手机号码和自己的 email，输入 email 收到的验证码就好。只做一次。','After signing in you will be asked for your mobile number and your own email, confirmed with a code we email you. You only do this once.')]]},
   {v:'2026-12-09.2',items:[   /* .2 = second update on the same day */
     ['bell',L('手机通知 🔔','Phone notifications 🔔'),L('首页按「🔔 开启通知」。有人请假会通知主管，批准或没批准会通知你，晚上 7pm 还没 Check out 也会提醒你。iPhone 要先把 MySavvy 加到主画面。','Tap 🔔 Turn on on Home. Managers are told when someone applies, you are told when your leave is decided, and you get a reminder at 7pm if you forgot to check out. On iPhone, add MySavvy to your home screen first.')],
     ['list',L('MySavvy 会自动更新','MySavvy updates itself'),L('不用登出。每次回到 MySavvy，如果有新版本，它会自己重新载入，你就会看到新功能。','No need to sign out. When you come back to MySavvy and there is a new version, it reloads by itself so you get the new features.')],
@@ -1130,7 +1170,7 @@ function newsFor(u){
   return all.filter(n=>!seen||n.v>seen);
 }
 function newsHTML(){
-  if(!st.user||st.busy||st.tab==='newpin'||tourStep>=0||st.newsDone)return '';
+  if(!st.user||st.busy||st.tab==='newpin'||st.tab==='profile'||tourStep>=0||st.newsDone)return '';
   const list=newsFor(st.user);if(!list.length)return '';
   let h='<div class="news" role="dialog" aria-modal="true" aria-labelledby="news-h"><div class="news-box"><h2 id="news-h">'+L('MySavvy 更新了 🎉','MySavvy has been updated 🎉')+'</h2><p class="hint" style="margin:0">'+L('这次多了这些功能：','Here is what is new:')+'</p>';
   list.forEach(n=>{h+='<span class="news-v">'+dLong(parse(n.v))+'</span><ul class="news-list">'+n.items.map(i=>'<li><span>'+ic(i[0],22)+'</span><span><b>'+i[1]+'</b><p>'+i[2]+'</p></span></li>').join('')+'</ul>';});
@@ -1177,10 +1217,11 @@ function go(tab){st.tab=tab;st.attU=null;st.attAnyway=false;st.rej=null;st.posti
 function afterSignIn(must){
   st.loginErr='';st.flash=null;st.form=null;st.done=null;st.hr=false;st.attU=null;st.attTeam=null;st.attErr='';
   st.cal=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);st.attM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
-  go(must?'newpin':!st.user.inLeave?'admin':'home');
-  if(!must)setTimeout(pushCheck,1500);
+  st.forgot=null;st.prof=null;
+  go(must?'newpin':st.needProf?'profile':!st.user.inLeave?'admin':'home');
+  if(!must&&!st.needProf)setTimeout(pushCheck,1500);
 }
-function signedOut(msg){saveToken(null);st.user=null;st.newsDone=false;st.hr=false;st.loginErr=msg||'';st.busy=false;render();}
+function signedOut(msg){saveToken(null);st.user=null;st.prof=null;st.newsDone=false;st.hr=false;st.loginErr=msg||'';st.busy=false;render();}
 async function reloadData(){
   const d=await api('data');
   if(d.err==='must_change_pin'){if(!st.user){st.user={u:'',nick:'',inLeave:true,ap:[]};}st.tab='newpin';return 'must';}
@@ -1191,6 +1232,14 @@ const ERR={
   wrong:()=>L('Username 或 PIN 不对，请再试一次。','That username or PIN is not right. Try again.'),
   locked:()=>L('输错太多次，请等 10 分钟再试，或找 super admin 重设 PIN。','Too many wrong tries. Wait 10 minutes, or ask a super admin to reset your PIN.'),
   pin_format:()=>L('PIN 要 4 到 6 位数字。','Your PIN must be 4 to 6 digits.'),
+  bad_phone:()=>L('手机号码不对，请检查一下（例如 012-345 6789）。','That mobile number does not look right (e.g. 012-345 6789).'),
+  bad_email:()=>L('Email 不对，请填你自己真的 email。','That email does not look right. Use your own real email.'),
+  code_wrong:()=>L('验证码不对，请再看一次 email。','That code is not right. Check the email again.'),
+  code_expired:()=>L('验证码过期或错太多次，请重新发一个。','The code has expired or had too many wrong tries. Send a new one.'),
+  too_many_codes:()=>L('一个小时内发太多次了，请等一下再试，或找 Baba、Hui Min、Nicholas。','Too many codes this hour. Wait a while, or ask Baba, Hui Min or Nicholas.'),
+  mail_failed:()=>L('Email 发不出去，请检查 email 再试。','Could not send the email. Check the address and try again.'),
+  no_user:()=>L('找不到这个 username。','We cannot find that username.'),
+  no_email:()=>L('你还没确认 email，不能自己重设。请找 Baba、Hui Min 或 Nicholas 帮你重设 PIN。','You have not confirmed an email yet, so you cannot reset it yourself. Ask Baba, Hui Min or Nicholas to reset your PIN.'),
   pin_same:()=>L('新的 PIN 不能跟临时 PIN 一样。','Your new PIN must be different from the temporary one.'),
   notice:r=>L('Annual leave 要提前 '+NOTICE+' 天申请，最早可以选 '+r.earliest+'。','Annual leave needs '+NOTICE+' days\' notice. The earliest date is '+r.earliest+'.'),
   not_enough:r=>L('你的 annual leave 不够：还可以申请 '+fmtN(Math.max(r.avail,0))+' 天。','You do not have enough annual leave: you can still apply for '+fmtN(Math.max(r.avail,0))+'.'),
@@ -1228,6 +1277,21 @@ function fileToB64(file){
 }
 function refreshSum(){const el=document.getElementById('sum');if(el)el.innerHTML=summaryHTML(st.touched);}
 
+async function forgotSend(){
+  const f=st.forgot;st.busy=true;f.err='';render();
+  try{const r=await api('forgotCode',{u:f.u});st.busy=false;
+    if(!r.ok){f.err=errText(r);f.step=1;render();return;}
+    f.to=r.to;f.step=2;render();
+  }catch(e){st.busy=false;f.err=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
+}
+async function profSend(){
+  const p=st.prof;st.busy=true;p.err='';render();
+  try{const r=await api('profCode',{phone:p.phone,email:p.email});st.busy=false;
+    if(r.err==='not_signed_in'){signedOut(L('请再登入一次。','Please sign in again.'));return;}
+    if(!r.ok){p.err=errText(r);p.step=1;render();return;}
+    p.to=r.to;p.step=2;render();
+  }catch(e){st.busy=false;p.err=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
+}
 /* ---------- events ---------- */
 document.addEventListener('submit',async function(e){
   e.preventDefault();
@@ -1245,6 +1309,48 @@ document.addEventListener('submit',async function(e){
       afterSignIn(how==='must');
     }catch(err){st.busy=false;st.loginErr=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
   }
+  if(e.target.id==='forgotForm'){
+    const u=document.getElementById('fg-u').value.trim().toLowerCase();
+    if(!u){st.forgot.err=L('请填 username。','Enter your username.');render();return;}
+    st.forgot.u=u;await forgotSend();
+  }
+  if(e.target.id==='forgot2Form'){
+    const f=st.forgot,code=document.getElementById('fg-code').value.trim(),a=document.getElementById('fg-p1').value.trim(),b2=document.getElementById('fg-p2').value.trim();
+    const bad=m=>{f.err=m;render();};
+    if(!/^\d{6}$/.test(code))return bad(L('请输入 email 里的 6 位数验证码。','Enter the 6-digit code from the email.'));
+    if(!/^\d{4,6}$/.test(a))return bad(L('PIN 要 4 到 6 位数字。','Your PIN must be 4 to 6 digits.'));
+    if(a!==b2)return bad(L('两次输入的 PIN 不一样。','The two PINs do not match.'));
+    st.busy=true;f.err='';render();
+    try{
+      const r=await api('forgotReset',{u:f.u,code:code,pin:a});
+      if(!r.ok){st.busy=false;f.err=errText(r);if(r.err==='code_expired')f.step=1;render();return;}
+      saveToken(r.token);
+      let how;if(r.data){loadData(r.data);how='ok';}else how=await reloadData();st.busy=false;
+      if(how==='out')return;
+      afterSignIn(how==='must');st.flash={k:'ok',t:L('新 PIN 已经储存，下次用它登入。','Your new PIN is saved. Use it next time you sign in.')};render();
+    }catch(err){st.busy=false;f.err=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
+  }
+  if(e.target.id==='profForm'){
+    const p=st.prof,ph=document.getElementById('pf-ph1').value.trim(),ph2=document.getElementById('pf-ph2').value.trim(),em=document.getElementById('pf-em').value.trim().toLowerCase();
+    p.phone=ph;p.email=em;
+    const dg=v=>v.replace(/[^0-9]/g,'');
+    if(dg(ph).length<9)return (p.err=L('请填你的手机号码（例如 012-345 6789）。','Enter your mobile number (e.g. 012-345 6789).'),render());
+    if(dg(ph)!==dg(ph2))return (p.err=L('两次输入的手机号码不一样。','The two mobile numbers do not match.'),render());
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em))return (p.err=L('请填你自己真的 email。','Enter your own real email.'),render());
+    await profSend();
+  }
+  if(e.target.id==='prof2Form'){
+    const p=st.prof,code=document.getElementById('pf-code').value.trim();
+    if(!/^\d{6}$/.test(code))return (p.err=L('请输入 email 里的 6 位数验证码。','Enter the 6-digit code from the email.'),render());
+    st.busy=true;p.err='';render();
+    try{
+      const r=await api('profSave',{code:code});
+      if(r.err==='not_signed_in'){signedOut(L('请再登入一次。','Please sign in again.'));return;}
+      if(!r.ok){st.busy=false;p.err=errText(r);if(r.err==='code_expired')p.step=1;render();return;}
+      if(r.data)loadData(r.data);else await reloadData();st.busy=false;
+      afterSignIn(false);st.flash={k:'ok',t:L('资料已确认 ✓ 以后忘记 PIN 可以在登入页按「忘记 PIN？」自己重设。','Details confirmed ✓ If you forget your PIN, tap Forgot your PIN? on the sign-in page.')};render();
+    }catch(err){st.busy=false;p.err=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
+  }
   if(e.target.id==='pinForm'){
     const a=document.getElementById('np1').value.trim(),b2=document.getElementById('np2').value.trim(),er=document.getElementById('pinErr');
     const bad=m=>{er.textContent=m;er.hidden=false;};
@@ -1255,7 +1361,7 @@ document.addEventListener('submit',async function(e){
       const r=await api('setPin',{pin:a});
       if(!r.ok){st.busy=false;render();const er2=document.getElementById('pinErr');er2.textContent=errText(r);er2.hidden=false;return;}
       let how;if(r.data){loadData(r.data);how='ok';}else how=await reloadData();st.busy=false;if(how!=='ok')return;
-      afterSignIn(false);st.flash={k:'ok',t:L('新 PIN 已经储存，下次用它登入。','Your new PIN is saved. Use it next time you sign in.')};render();
+      afterSignIn(false);if(!st.needProf)st.flash={k:'ok',t:L('新 PIN 已经储存，下次用它登入。','Your new PIN is saved. Use it next time you sign in.')};render();
     }catch(err){st.busy=false;render();const er2=document.getElementById('pinErr');er2.textContent=L('连不上 MySavvy，请再试。','Cannot reach MySavvy. Try again.');er2.hidden=false;}
   }
   if(e.target.id==='applyForm'){
@@ -1279,6 +1385,10 @@ document.addEventListener('click',function(e){
   const a=b.dataset.act,r=b.dataset.id?reqs.find(x=>String(x.id)===b.dataset.id):null;
   if(st.busy&&a!=='lang')return;
   if(a==='lang'){lang=b.dataset.v==='zh'?'zh':'en';try{localStorage.setItem('mysavvy-lang',lang);}catch(err){}render();}
+  else if(a==='forgot'){const ui=document.getElementById('in-user');st.loginErr='';st.forgot={step:1,u:ui?ui.value.trim().toLowerCase():'',err:''};render();}
+  else if(a==='forgotBack'){st.forgot=null;render();}
+  else if(a==='forgotResend'){forgotSend();}
+  else if(a==='profBack'){st.prof.step=1;st.prof.err='';render();}
   else if(a==='logout'){const t=TOKEN,who=st.user&&st.user.u;pushOffFor(who,t).then(()=>api('logout',{token:t})).catch(()=>{});st.flash=null;signedOut('');}
   else if(a==='hr'){st.hr=!st.hr;st.flash=null;st.pinMsg='';go(st.hr?'admin':'home');}
   else if(a==='tab'){st.flash=null;st.done=null;go(b.dataset.tab);}
@@ -1348,16 +1458,16 @@ render();
    (and see the 「MySavvy 更新了」 alert). BUILD is read from the mysavvy-build meta tag at the top; bump that tag on every upload. */
 const BUILD=(document.querySelector('meta[name="mysavvy-build"]')||{}).content||'';let lastVerCheck=Date.now();
 function checkNewVersion(){
-  if(Date.now()-lastVerCheck<5*60000||st.busy||st.tab==='apply'||st.tab==='newpin'||st.pick)return;
+  if(Date.now()-lastVerCheck<5*60000||st.busy||st.tab==='apply'||st.tab==='newpin'||st.tab==='profile'||st.pick)return;
   lastVerCheck=Date.now();
   fetch('./index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
     const m=/name="mysavvy-build" content="([^"]+)"/.exec(t);
-    if(m&&BUILD&&m[1]!==BUILD&&!st.busy&&st.tab!=='apply'&&st.tab!=='newpin'&&!st.pick)location.reload();
+    if(m&&BUILD&&m[1]!==BUILD&&!st.busy&&st.tab!=='apply'&&st.tab!=='newpin'&&st.tab!=='profile'&&!st.pick)location.reload();
   }).catch(()=>{});
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkNewVersion();});
 setInterval(function(){if(document.visibilityState==='visible')checkNewVersion();},30*60000);
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&st.user&&!st.busy&&TOKEN&&st.tab!=='apply'&&st.tab!=='newpin')reloadData().then(h=>{if(h==='ok')render();}).catch(()=>{});});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&st.user&&!st.busy&&TOKEN&&st.tab!=='apply'&&st.tab!=='newpin'&&st.tab!=='profile')reloadData().then(h=>{if(h==='ok')render();}).catch(()=>{});});
 })();
 </script>
 
