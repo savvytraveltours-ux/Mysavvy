@@ -378,8 +378,8 @@ if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventLis
    Staff tap 「开启通知」 once per phone. The token goes to the Sheet tab 推送; the Sheet sends
    pushes for: new leave request -> approver, approved/rejected -> staff, 7pm no check-out -> staff.
    sw.js shows them. iPhone: only works when MySavvy was added to the home screen (iOS 16.4+). */
-const FB_CFG={apiKey:'%%FB_APIKEY%%',authDomain:'%%FB_PROJECT%%.firebaseapp.com',projectId:'%%FB_PROJECT%%',messagingSenderId:'%%FB_SENDER%%',appId:'%%FB_APPID%%'};
-const FB_VAPID='%%FB_VAPID%%';
+const FB_CFG={apiKey:'AIzaSyDC-fY_8jYRlSSX7efstiVoEtw-m4RxIsg',authDomain:'mysavvy-push.firebaseapp.com',projectId:'mysavvy-push',messagingSenderId:'960680009193',appId:'1:960680009193:web:fad0ecdd75029181a1ff78'};
+const FB_VAPID='BEbz0xJVr3qzKjtodnr8pHho69omki1S2b2XqGGKJ9PorGT21MxOEwUOyUw7F2lASapFIKO2JX4UQoZJqi4iD4w';
 const FB_SDK='https://www.gstatic.com/firebasejs/12.6.0/';
 const PUSH_READY=!/%%/.test(FB_CFG.apiKey+FB_VAPID);
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
