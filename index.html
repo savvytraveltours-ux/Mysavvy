@@ -263,6 +263,17 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .place.p-in{background:var(--ok-soft);color:var(--ok)} .place.p-out{background:var(--warn-soft);color:var(--warn)} .place.p-unk{background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
 .big{width:100%;min-height:64px;font-size:22px;display:flex;align-items:center;justify-content:center;gap:10px}
 .big.outb{background:var(--ink);color:var(--surface)}
+.pick{display:flex;flex-direction:column;gap:10px}
+.pick-q{font-family:var(--display);font-weight:800;font-size:18px;margin:0}
+.pick-o{display:flex;flex-direction:column;gap:8px}
+.pick-o button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 16px;min-height:58px;font-weight:800;font-size:17px;color:var(--ink);width:100%}
+.pick-o button small{font-weight:600;font-size:13px;color:var(--ink-2);text-align:right}
+.pick-o button[aria-pressed="true"]{background:var(--btn);border-color:var(--btn);color:var(--btn-ink)}
+.pick-o button[aria-pressed="true"] small{color:inherit;opacity:.85}
+.pick .chips .chip[aria-pressed="true"]{background:var(--btn);border-color:var(--btn);color:var(--btn-ink)}
+.pick input{background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px;width:100%;min-width:0;font-size:16px}
+.place.p-out.wrapok{white-space:normal}
+.place.p-far{background:var(--warn-soft);color:var(--warn);font-weight:600}
 .big[disabled]{opacity:.6;cursor:wait}
 .fake{border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}
 .fake .chip{min-height:36px;padding:5px 12px;font-size:14px}
@@ -358,6 +369,7 @@ function placeFromSheet(p){
   const pos=p.lat!==''&&p.lat!=null&&!isNaN(parseFloat(p.lat))?{lat:parseFloat(p.lat),lng:parseFloat(p.lng),acc:parseFloat(p.acc)||null}:null;
   const d=p.dist!==''&&p.dist!=null?parseFloat(p.dist):null,pl=String(p.place||'');
   if(OFFICES.some(o=>o.id===pl))return {place:pl,d:d,pos:pos};
+  if(pl==='外出')return {place:'out',picked:true,note:String(p.why||''),d:d,pos:pos};
   const m=/^外面(?: \(近 (.+)\))?/.exec(pl);
   if(m)return {place:'out',near:m[1]||'',d:d,pos:pos};
   return {place:'unk',pos:pos};
@@ -378,7 +390,7 @@ function loadData(d){
 /* ---------- state + words ---------- */
 let lang='en';
 try{const v=localStorage.getItem('mysavvy-lang');if(v==='en'||v==='zh')lang=v;}catch(e){}
-const st={busy:false,toast:null,boot:true,attM:new Date(TODAY.getFullYear(),TODAY.getMonth(),1),attU:null,attTeam:null,fake:null,locating:false,attErr:'',attAnyway:false,user:null,tab:'home',cal:new Date(TODAY.getFullYear(),TODAY.getMonth(),1),form:null,flash:null,loginErr:'',tries:0,lockUntil:0,touched:false,rej:null,done:null,recF:'all',hr:false,posting:false,delAsk:null,edit:null,editMsg:''};
+const st={busy:false,toast:null,boot:true,attM:new Date(TODAY.getFullYear(),TODAY.getMonth(),1),attU:null,attTeam:null,fake:null,locating:false,pick:null,attErr:'',attAnyway:false,user:null,tab:'home',cal:new Date(TODAY.getFullYear(),TODAY.getMonth(),1),form:null,flash:null,loginErr:'',tries:0,lockUntil:0,touched:false,rej:null,done:null,recF:'all',hr:false,posting:false,delAsk:null,edit:null,editMsg:''};
 const L=(zh,en)=>lang==='zh'?zh:en;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtN=n=>Number.isInteger(n)?String(n):n.toFixed(1);
@@ -533,8 +545,19 @@ const kmTxt=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km';
 function placeTag(p){
   if(!p)return '';
   if(p.place==='unk')return '<span class="place p-unk">'+L('位置不明','Location unknown')+(p.why?' · '+esc(p.why):'')+'</span>';
+  if(p.place==='out'&&p.picked)return '<span class="place p-out wrapok">'+L('外出','Out of office')+(p.note?' · '+esc(whyTxt(p.note)):'')+'</span>';
   if(p.place==='out')return '<span class="place p-out">'+L('在外面','Outside office')+(p.d!=null?' · '+L('离 ','')+offName(p.near)+L(' ',' ')+kmTxt(p.d)+L('',' away'):'')+'</span>';
-  return '<span class="place p-in">'+L(offName(p.place)+' 办公室',offName(p.place)+' office')+'</span>';
+  return '<span class="place p-in">'+L(offName(p.place)+' 办公室',offName(p.place)+' office')+'</span>'+farTag(p);
+}
+/* staff pick the office or Out of office themselves; GPS is still saved. Far = GPS was outside the chosen office's radius (record only). */
+const WHY=[{k:'client',zh:'见客户',en:'Client visit'},{k:'tour',zh:'带团 / 机场',en:'Tour / airport'},{k:'errand',zh:'外出办事',en:'Errand'},{k:'other',zh:'其他',en:'Other'}];
+function whyTxt(t){t=String(t||'');const w=WHY.find(x=>t===x.zh||t.indexOf(x.zh+' · ')===0);return w?L(w.zh,w.en)+t.slice(w.zh.length):t;}
+function farTag(p){
+  const o=OFFICES.find(x=>x.id===p.place);
+  if(!o)return '';
+  if(!p.pos)return ' <span class="place p-unk">'+L('没有 GPS','No GPS')+'</span>';
+  if(p.d!=null&&p.d>o.r)return ' <span class="place p-far">⚠ GPS '+L('离 ','')+kmTxt(p.d)+L('',' away')+'</span>';
+  return '';
 }
 const mapLink=p=>p&&p.pos?'<a class="maplink" href="https://www.google.com/maps?q='+p.pos.lat.toFixed(5)+','+p.pos.lng.toFixed(5)+'" target="_blank" rel="noopener">'+L('地图','Map')+'</a>':'';
 function leaveOn(u,k){return reqs.find(r=>r.u===u&&LIVE(r)&&r.start<=k&&k<=r.end)||null;}
@@ -555,9 +578,10 @@ function clockCard(){
   let h='<section class="clock" aria-live="polite"><div class="clock-h"><h2>'+L('今天打卡','Today\'s check-in')+'</h2><small>'+dLong(TODAY)+'</small></div>';
   if(a)h+='<div class="punch"><b class="num">'+hm(a.in.t)+'</b><span class="pl"><strong>Check in</strong>'+placeTag(a.in)+'</span></div>';
   if(a&&a.out)h+='<div class="punch"><b class="num">'+hm(a.out.t)+'</b><span class="pl"><strong>Check out</strong>'+placeTag(a.out)+'</span></div><p class="hint">'+L('今天一共 ','Total today: ')+durTxt((a.out.t-a.in.t)/60000)+L('。记录好了。','. All recorded.')+'</p>';
-  if(st.locating)h+='<button class="primary big" disabled>'+ic('clock',26)+L('正在读取位置…','Getting your location…')+'</button>';
+  if(st.pick)h+=pickHTML();
+  else if(st.locating)h+='<button class="primary big" disabled>'+ic('clock',26)+L('正在读取位置…','Getting your location…')+'</button>';
   else if(lv&&!lv.half&&!a&&!st.attAnyway)h+='<div class="note info"><span>'+L('今天你请了 '+TYPE[lv.type]+'，不用打卡。','You are on '+TYPE[lv.type]+' today, so no check-in is needed.')+'</span><button data-act="attAnyway">'+L('我还是要打卡','Check in anyway')+'</button></div>';
-  else if(!a)h+='<button class="primary big" data-act="punch">'+ic('clock',26)+'Check in</button><p class="hint">'+L('按一下就记录现在的时间和你所在的位置。只在按的时候读位置。','One tap records the time and where you are. Your location is read only at that moment.')+'</p>';
+  else if(!a)h+='<button class="primary big" data-act="punch">'+ic('clock',26)+'Check in</button><p class="hint">'+L('选你在哪间办公室，或外出 (Out of office)。会记录时间和位置，只在按的时候读位置。','Choose your office or Out of office. The time and your location are recorded; location is read only at that moment.')+'</p>';
   else if(!a.out)h+='<button class="primary big outb" data-act="punch">'+ic('clock',26)+'Check out</button>';
   else h+='<button class="link" data-act="punch">'+L('还没走？再 check out 一次（用最新的时间）','Still here? Check out again (keeps the latest time)')+'</button>';
   if(st.attErr)h+='<div class="note warn" role="status">'+esc(st.attErr)+'</div>';
@@ -574,8 +598,38 @@ async function doPunch(){
   st.attErr='';st.locating=true;render();
   const g=await getPos();
   st.locating=false;
-  if(!g.pos)st.attErr=g.why==='denied'?L('你没有允许读取位置，所以只记录了时间。要记录位置，请在浏览器设定里允许 MySavvy 使用位置。','You did not allow location, so only the time was recorded. To record location, allow MySavvy to use your location in your browser settings.'):L('这次读不到位置，时间照样记录了。','Could not get your location this time. The time was still recorded.');
-  await act('punch',{pos:g.pos},function(r){st.attAnyway=false;st.flash={k:'ok',t:(r.kind==='in'?L('已 check in：','Checked in at '):L('已 check out：','Checked out at '))+r.time+L('。','.')};});
+  const a=attOf(st.user.u,iso(TODAY)),pk={kind:a?'out':'in',pos:g.pos,why:g.why||'',at:null,reason:null,note:'',err:''};
+  const prev=a?(a.out||a.in):null;
+  if(prev&&prev.place==='out'&&prev.picked){pk.at='out';const w=WHY.find(x=>prev.note===x.zh||String(prev.note).indexOf(x.zh+' · ')===0);if(w){pk.reason=w.k;pk.note=String(prev.note).slice(w.zh.length+3);}}
+  else if(prev&&OFFICES.some(o=>o.id===prev.place))pk.at=prev.place;
+  else if(g.pos&&OFFICES.length){let best=null;OFFICES.forEach(o=>{const d=distM(g.pos,o);if(!best||d<best.d)best={o:o,d:d};});pk.at=best.d<=Math.max(best.o.r,1000)?best.o.id:'out';}
+  st.pick=pk;render();
+}
+function pickHTML(){
+  const p=st.pick,isIn=p.kind==='in';
+  let h='<div class="pick"><p class="pick-q">'+(isIn?L('今天在哪里 check in？','Where are you checking in?'):L('在哪里 check out？','Where are you checking out?'))+'</p><div class="pick-o" role="group">';
+  OFFICES.forEach(o=>{const d=p.pos?distM(p.pos,o):null;h+='<button data-act="pickAt" data-v="'+esc(o.id)+'" aria-pressed="'+(p.at===o.id)+'"><span>'+esc(o.name)+'</span><small>'+(d==null?'':d<=o.r?L('你在这里','You are here'):L('离 '+kmTxt(d),kmTxt(d)+' away'))+'</small></button>';});
+  h+='<button data-act="pickAt" data-v="out" aria-pressed="'+(p.at==='out')+'"><span>'+L('外出 Out of office','Out of office')+'</span><small>'+L('见客户、带团…','Client, tour…')+'</small></button></div>';
+  if(p.at==='out'){
+    h+='<p class="hint" style="margin:0">'+L('去做什么？','What for?')+'</p><div class="chips">'+WHY.map(w=>'<button class="chip" data-act="pickWhy" data-v="'+w.k+'" aria-pressed="'+(p.reason===w.k)+'">'+L(w.zh,w.en)+'</button>').join('')+'</div>';
+    h+='<input id="pick-note" maxlength="80" placeholder="'+L('备注，例如客户名字（可以不写）','Note, e.g. client name (optional)')+'" value="'+esc(p.note||'')+'">';
+  }
+  if(p.err)h+='<div class="note warn" role="status">'+esc(p.err)+'</div>';
+  if(!p.pos)h+='<p class="hint" style="margin:0">'+(p.why==='denied'?L('你没有允许读取位置，只会记录时间和你选的地点。','Location is not allowed, so only the time and your choice are recorded.'):L('这次读不到位置，只会记录时间和你选的地点。','Could not get your location, so only the time and your choice are recorded.'))+'</p>';
+  h+='<button class="primary big'+(isIn?'':' outb')+'" data-act="pickGo"'+(st.busy?' disabled':'')+'>'+ic('clock',26)+(isIn?'Check in':'Check out')+'</button>';
+  h+='<button class="link" data-act="pickNo">'+L('取消','Cancel')+'</button></div>';
+  return h;
+}
+function keepNote(){const n=document.getElementById('pick-note');if(n&&st.pick)st.pick.note=n.value.trim();}
+async function confirmPunch(){
+  keepNote();const p=st.pick;if(!p)return;
+  if(!p.at){p.err=L('请选一个地点。','Please choose a place.');render();return;}
+  if(p.at==='out'&&!p.reason){p.err=L('请选外出原因。','Please choose what you are going out for.');render();return;}
+  if(p.at==='out'&&p.reason==='other'&&!p.note){p.err=L('选「其他」请写一句备注。','For Other, please add a short note.');render();return;}
+  const w=WHY.find(x=>x.k===p.reason),why=p.at==='out'?w.zh+(p.note?' · '+p.note:''):'';
+  const where=p.at==='out'?L('外出','Out of office'):offName(p.at);
+  st.pick=null;
+  await act('punch',{pos:p.pos,choice:{at:p.at,why:why}},function(r){st.attAnyway=false;st.flash={k:'ok',t:(r.kind==='in'?L('已 check in：','Checked in at '):L('已 check out：','Checked out at '))+r.time+' · '+where+L('。','.')};});
 }
 function dayList(uid,y,mo){
   const first=new Date(y,mo,1),last=new Date(y,mo+1,0);let h='<div class="days">',any=false;
@@ -620,7 +674,7 @@ function vAtt(){
     h+='<div class="chips"><button class="ghost" data-act="attCsv" data-v="sum">'+L('⬇ 下载本月总表（Excel）','⬇ Monthly summary (Excel)')+'</button><button class="ghost" data-act="attCsv" data-v="day">'+L('⬇ 下载每日明细（Excel）','⬇ Daily detail (Excel)')+'</button></div>';
     h+='<div class="scroll"><table class="att-t"><thead><tr><th>'+L('同事','Staff')+'</th><th>'+L('团队','Team')+'</th><th class="r">'+L('上班天数','Days in')+'</th><th class="r">'+L('平均 Check in','Avg check-in')+'</th><th class="r">'+L('平均 Check out','Avg check-out')+'</th><th class="r">'+L('在外面','Outside')+'</th><th class="r">'+L('没 check out','No check-out')+'</th><th class="r">'+L('请假','Leave')+'</th><th class="r">'+L('没有记录','No record')+'</th></tr></thead><tbody>';
     list.forEach(p=>{const s=monthStats(p.u,y,mo);h+='<tr data-act="attOpen" data-u="'+p.u+'"><td><b>'+esc(p.nick)+'</b></td><td class="mut">'+esc(p.team)+'</td><td class="r num">'+s.days+'</td><td class="r num">'+(s.avgIn!=null?minTxt(s.avgIn):'–')+'</td><td class="r num">'+(s.avgOut!=null?minTxt(s.avgOut):'–')+'</td><td class="r num">'+(s.away||'<span class="mut">0</span>')+'</td><td class="r num">'+(s.noOut||'<span class="mut">0</span>')+'</td><td class="r num">'+(s.leave?fmtN(s.leave):'<span class="mut">0</span>')+'</td><td class="r num">'+(s.none||'<span class="mut">0</span>')+'</td></tr>';});
-    h+='</tbody></table></div><p class="hint">'+L('点一位同事看每天的时间和位置。「在外面」= 打卡时不在两间办公室 '+OFFICES[0].r+' 米范围内，例如见客户、带团。只是记录，不扣分。','Tap a person to see each day\'s times and places. "Outside" means they were not within '+OFFICES[0].r+' m of either office, for example meeting a client or on a tour. It is only a record.')+'</p></section>';
+    h+='</tbody></table></div><p class="hint">'+L('点一位同事看每天的时间和位置。同事打卡时自己选办公室或「外出」（要选原因）。如果选了办公室但 GPS 离那里超过 '+(OFFICES[0]?OFFICES[0].r:200)+' 米，会标 ⚠。只是记录，不扣分。','Tap a person to see each day\'s times and places. Staff choose their office or Out of office (with a reason) when they check in. If they chose an office but GPS was more than '+(OFFICES[0]?OFFICES[0].r:200)+' m away, it shows ⚠. It is only a record.')+'</p></section>';
   }
   if(allow('manage')){
     h+='<details class="rules"><summary>'+L('办公室位置设定','Office locations')+'</summary>'+OFFICES.map(o=>'<div class="office"><b>'+esc(o.name)+'</b><span class="hint">'+esc(o.addr)+'</span><span class="hint num">'+o.lat.toFixed(5)+', '+o.lng.toFixed(5)+' · '+L('范围 ','radius ')+o.r+' m</span><button class="ghost" style="align-self:flex-start" data-act="setOffice" data-v="'+esc(o.id)+'">'+L('我现在在这间办公室，用现在的位置','I am in this office now, use my location')+'</button></div>').join('')+'<p class="hint">'+L('办公室位置一开始是大约的。请在每间办公室里按一次上面的按钮，位置会存进 Google Sheet。','The office points start approximate. Press the button once inside each office and the point is saved to the Google Sheet.')+'</p></details>';
@@ -629,7 +683,7 @@ function vAtt(){
 }
 function attCsv(kind){
   const m=st.attM,y=m.getFullYear(),mo=m.getMonth(),list=attScope(st.user).filter(p=>!st.attTeam||p.team===st.attTeam);
-  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',pl=p=>!p?'':p.place==='unk'?'Location unknown':p.place==='out'?'Outside ('+kmTxt(p.d)+' from '+offName(p.near)+')':offName(p.place)+' office';
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',pl=p=>{if(!p)return '';if(p.place==='unk')return 'Location unknown';if(p.place==='out'&&p.picked)return 'Out of office'+(p.note?' ('+p.note+')':'');if(p.place==='out')return 'Outside ('+kmTxt(p.d)+' from '+offName(p.near)+')';const o=OFFICES.find(x=>x.id===p.place);return offName(p.place)+' office'+(o&&p.d!=null&&p.d>o.r?' (GPS '+kmTxt(p.d)+' away)':'');};
   const rows=[];
   if(kind==='sum'){
     rows.push(['Staff','Full name','Team','Days in','Avg check-in','Avg check-out','Days outside office','No check-out','Leave days','No record']);
@@ -858,6 +912,7 @@ function helpSecs(){
   if(staff){
   H.push({c:'ok',i:'clock',t:'Check in / Check out',s:[
     [L('到公司后，在首页的「今天打卡」按 Check in。','When you arrive, tap Check in under Today\'s check-in on Home.')],
+    [L('选你在哪间办公室（Klang Sentral 或 Setia Indah）。在外面就选「外出 Out of office」，再选原因（见客户、带团…）。','Choose your office (Klang Sentral or Setia Indah). If you are out, choose Out of office and pick a reason (client visit, tour…).')],
     [L('手机问可不可以用位置，按「允许」。','When your phone asks to use your location, tap Allow.')],
     [L('放工前再按 Check out。','Tap Check out before you leave.')],
     [L('下面的「打卡」可以看自己这个月的记录。','Open the Check-in tab to see your records for the month.')]],
@@ -909,7 +964,7 @@ function helpSecs(){
   return H;
 }
 const FAQ=()=>[
-  [L('Check in 时位置读不到？','Location does not work at check-in?'),L('去手机「设定」，让 Safari 或 Chrome 可以用位置，再按一次 Check in。在公司外面也可以打卡，会记录成「外面」。','In your phone Settings, allow Safari or Chrome to use location, then tap Check in again. Checking in outside the office is fine; it is recorded as outside.')],
+  [L('Check in 时位置读不到？','Location does not work at check-in?'),L('去手机「设定」，让 Safari 或 Chrome 可以用位置，再按一次 Check in。读不到位置也可以打卡，会记录时间和你选的地点。','In your phone Settings, allow Safari or Chrome to use location, then tap Check in again. You can still check in without location; the time and the place you chose are recorded.')],
   [L('按错假了怎么办？','Applied for the wrong leave?'),L('还没批准就自己取消再重新申请；已经批准就按「申请取消」。','If it is still waiting, cancel and apply again. If approved, tap Ask to cancel.')],
   [L('忘记 PIN 或输错太多次？','Forgot your PIN or got locked out?'),L('输错太多次要等 10 分钟。忘记了就找 Baba、Hui Min 或 Nicholas 重设。','After too many wrong tries, wait 10 minutes. If you forgot it, ask Baba, Hui Min or Nicholas to reset it.')],
   [L('还有问题？','Still stuck?'),L('WhatsApp HR 或你的主管。','WhatsApp HR or your approver.')]
@@ -1097,6 +1152,10 @@ document.addEventListener('click',function(e){
   else if(a==='pick'){b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));if(b.parentNode.dataset.group==='ptype')document.getElementById('evBox').hidden=b.dataset.v!=='event';}
   else if(a==='resetPin'){const who=byU[b.dataset.u];if(!who)return;st.pinMsg='';act('resetPin',{u:who.u},function(r){st.pinMsg=L(who.nick+' 的临时 PIN 是 '+r.pin+'，请私下告诉他。他登入后要换成自己的 PIN。',who.nick+"'s temporary PIN is "+r.pin+'. Tell them privately. They choose their own PIN after signing in.');});}
   else if(a==='punch'){doPunch();}
+  else if(a==='pickAt'&&st.pick){keepNote();st.pick.at=b.dataset.v;st.pick.err='';render();}
+  else if(a==='pickWhy'&&st.pick){keepNote();st.pick.reason=b.dataset.v;st.pick.err='';render();const n=document.getElementById('pick-note');if(n&&b.dataset.v==='other')n.focus();}
+  else if(a==='pickNo'){st.pick=null;render();}
+  else if(a==='pickGo'){confirmPunch();}
   else if(a==='attAnyway'){st.attAnyway=true;render();}
   else if(a==='attPrev'){st.attM=new Date(st.attM.getFullYear(),st.attM.getMonth()-1,1);render();}
   else if(a==='attNext'){st.attM=new Date(st.attM.getFullYear(),st.attM.getMonth()+1,1);render();}
