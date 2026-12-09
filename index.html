@@ -326,6 +326,15 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .help-sec{font-size:14px;font-weight:800;color:var(--ink-2);margin-top:6px}
 @media (max-width:420px){.top .wm{display:none}}
 .tour{position:fixed;inset:0;z-index:50}
+.news{position:fixed;inset:0;z-index:60;background:rgba(30,15,12,.62);display:flex;align-items:center;justify-content:center;padding:16px}
+.news-box{width:min(520px,100%);max-height:calc(100% - 32px);overflow:auto;background:var(--surface);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.news-box h2{font-size:24px}
+.news-v{font-size:13px;font-weight:700;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em}
+.news-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.news-list li{display:flex;gap:12px;align-items:flex-start}
+.news-list li > span:first-child{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.news-list b{display:block;font-family:var(--display);font-size:17px}
+.news-list p{color:var(--ink-2);font-size:15px}
 .tour-ring{position:fixed;border-radius:22px;box-shadow:0 0 0 4px #fff,0 0 0 9999px rgba(30,15,12,.62);pointer-events:none}
 .tour-pop{position:fixed;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 32px));background:var(--surface);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:8px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
 .tour-pop p{color:var(--ink-2);font-size:16px}
@@ -1013,7 +1022,28 @@ const TOUR=()=>[
   ['.tiles',L('请假在这里','Apply for leave here'),L('想放假、生病、急事、带团，按对应的格子就可以。','Tap the box that fits: time off, sick, urgent or a tour.')],
   ['[data-act="help"]',L('不会用？按这里','Need help? Tap here'),L('随时按「？使用说明」看一步一步的教学。','Tap Help any time for step-by-step guides.')]
 ];
+/* ---------- 新功能 alert: shown once per person after an update ----------
+   EVERY UPDATE: add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
+const NEWS=()=>[
+  {v:'2026-12-09',items:[
+    ['clock',L('Check in 可以选地点','Choose where you check in'),L('按 Check in 后选 Klang Sentral、Setia Indah 或「外出 Out of office」。外出要选原因，例如见客户、带团。Check out 也一样。','After tapping Check in, choose Klang Sentral, Setia Indah or Out of office. For Out of office, pick a reason such as a client visit or a tour. Check out works the same way.')],
+    ['home',L('MySavvy 可以放到手机主画面','Put MySavvy on your home screen'),L('像 app 一样，按 icon 就打开，全屏。步骤在「？使用说明」→「把 MySavvy 放到手机主画面」。','It opens full screen from an icon, like an app. Steps are in Help → Put MySavvy on your phone like an app.')]]}
+];
+function newsFor(u){
+  const k='mysavvy-news-'+u.u,seen=LS(k),all=NEWS(),latest=all[0].v;
+  if(!seen&&!LS('mysavvy-tour-'+u.u)&&!inHR()&&u.inLeave){LS(k,latest);return [];}   // brand-new person: the tour covers it
+  return all.filter(n=>!seen||n.v>seen);
+}
+function newsHTML(){
+  if(!st.user||st.busy||st.tab==='newpin'||tourStep>=0||st.newsDone)return '';
+  const list=newsFor(st.user);if(!list.length)return '';
+  let h='<div class="news" role="dialog" aria-modal="true" aria-labelledby="news-h"><div class="news-box"><h2 id="news-h">'+L('MySavvy 更新了 🎉','MySavvy has been updated 🎉')+'</h2><p class="hint" style="margin:0">'+L('这次多了这些功能：','Here is what is new:')+'</p>';
+  list.forEach(n=>{h+='<span class="news-v">'+dLong(parse(n.v))+'</span><ul class="news-list">'+n.items.map(i=>'<li><span>'+ic(i[0],22)+'</span><span><b>'+i[1]+'</b><p>'+i[2]+'</p></span></li>').join('')+'</ul>';});
+  return h+'<button class="primary" data-act="newsOk">'+L('知道了','Got it')+'</button><button class="link" data-act="newsHelp" style="align-self:center">'+L('看使用说明','Open Help')+'</button></div></div>';
+}
+function newsSeen(){if(st.user)LS('mysavvy-news-'+st.user.u,NEWS()[0].v);st.newsDone=true;}
 function maybeTour(){
+  if(document.querySelector('.news'))return;
   if(tourStep>=0){placeTour();return;}
   if(!st.user||st.tab!=='home'||inHR()||!st.user.inLeave||st.busy||st.done)return;
   if(LS('mysavvy-tour-'+st.user.u))return;
@@ -1043,7 +1073,7 @@ addEventListener('resize',()=>{if(tourStep>=0)placeTour();});
 addEventListener('scroll',()=>{if(tourStep>=0)placeTour();},{passive:true});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&tourStep>=0)endTour();});
 function render(){
-  app.innerHTML=(st.user?shell():vLogin())+(st.busy&&st.user?'<div class="busy" role="status"><span>'+L('储存中…','Saving…')+'</span></div>':'');
+  app.innerHTML=(st.user?shell():vLogin())+newsHTML()+(st.busy&&st.user?'<div class="busy" role="status"><span>'+L('储存中…','Saving…')+'</span></div>':'');
   if(!st.user&&tourStep>=0){tourStep=-1;if(tourEl){tourEl.remove();tourEl=null;}}
   requestAnimationFrame(maybeTour);
 }
@@ -1053,7 +1083,7 @@ function afterSignIn(must){
   st.cal=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);st.attM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
   go(must?'newpin':!st.user.inLeave?'admin':'home');
 }
-function signedOut(msg){saveToken(null);st.user=null;st.hr=false;st.loginErr=msg||'';st.busy=false;render();}
+function signedOut(msg){saveToken(null);st.user=null;st.newsDone=false;st.hr=false;st.loginErr=msg||'';st.busy=false;render();}
 async function reloadData(){
   const d=await api('data');
   if(d.err==='must_change_pin'){if(!st.user){st.user={u:'',nick:'',inLeave:true,ap:[]};}st.tab='newpin';return 'must';}
@@ -1178,6 +1208,8 @@ document.addEventListener('click',function(e){
   else if(a==='pick'){b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));if(b.parentNode.dataset.group==='ptype')document.getElementById('evBox').hidden=b.dataset.v!=='event';}
   else if(a==='resetPin'){const who=byU[b.dataset.u];if(!who)return;st.pinMsg='';act('resetPin',{u:who.u},function(r){st.pinMsg=L(who.nick+' 的临时 PIN 是 '+r.pin+'，请私下告诉他。他登入后要换成自己的 PIN。',who.nick+"'s temporary PIN is "+r.pin+'. Tell them privately. They choose their own PIN after signing in.');});}
   else if(a==='install'&&INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;render();});}
+  else if(a==='newsOk'){newsSeen();render();}
+  else if(a==='newsHelp'){newsSeen();st.flash=null;st.done=null;go('help');}
   else if(a==='punch'){doPunch();}
   else if(a==='pickAt'&&st.pick){keepNote();st.pick.at=b.dataset.v;st.pick.err='';render();}
   else if(a==='pickWhy'&&st.pick){keepNote();st.pick.reason=b.dataset.v;st.pick.err='';render();const n=document.getElementById('pick-note');if(n&&b.dataset.v==='other')n.focus();}
