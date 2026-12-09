@@ -2,7 +2,9 @@
 <title>MySavvy</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="shortcut icon" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="theme-color" content="#9A110B">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -420,7 +422,7 @@ async function pushOn(){
     const r=await api('pushReg',{ptoken:tok,dev:devName()});if(!r.ok)throw new Error(r.err);
     LS('mysavvy-push-'+u.u,tok);LS('mysavvy-pushchk-'+u.u,iso(TODAY));
     st.flash={k:'ok',t:L('通知开好了 🔔 你应该马上会收到一个测试通知。','Notifications are on 🔔 You should get a test notification now.')};
-  }catch(e){console.warn('push',e);st.flash={k:'warn',t:L('开不到通知，请检查网络再试一次。','Could not turn on notifications. Check your internet and try again.')};}
+  }catch(e){console.warn('push',e);st.flash={k:'warn',t:/HUAWEI|HONOR|HarmonyOS|HMSCore/i.test(navigator.userAgent)?L('这部 Huawei / Honor 手机可能没有 Google 服务，收不到通知。别担心，email 和 WhatsApp 通知照旧。','This Huawei / Honor phone may not have Google services, so it cannot get notifications. Email and WhatsApp alerts still work.'):L('开不到通知，请检查网络再试一次。','Could not turn on notifications. Check your internet and try again.')};}
   st.busy=false;render();window.scrollTo(0,0);
 }
 /* once a day: make sure the Sheet still has this phone's current token (it can change) */
@@ -1009,6 +1011,7 @@ function helpSecs(){
     [L('按下面的「分享」按钮（方框加向上箭头）。','Tap the Share button (a box with an arrow pointing up).')],
     [L('往下滑，按「加入主画面 / Add to Home Screen」，再按「加入」。','Scroll down, tap Add to Home Screen, then Add.')],
     [L('主画面会有红色 Savvy 的 MySavvy icon，以后按它就打开。','A red Savvy MySavvy icon appears on your home screen. Tap it to open.')]]:[
+    ...(/HUAWEI|HONOR|HarmonyOS|HMSCore/i.test(navigator.userAgent)?[[L('Huawei / Honor 手机：用「华为浏览器 / Huawei Browser」打开 MySavvy 网址，按下面的 ⋮ 或「≡」→「添加到桌面 / Add to home screen」，就会是红色 MySavvy logo。','Huawei / Honor phones: open the MySavvy link in Huawei Browser, tap ⋮ or ≡ → Add to home screen to get the red MySavvy logo.')]]:[]),
     [L('用 Chrome 打开 MySavvy 网址。','Open the MySavvy link in Chrome.')],
     [L('按右上角 ⋮，再按「安装应用 / Install app」或「加到主画面」。','Tap ⋮ at the top right, then Install app or Add to Home screen.')],
     [L('主画面会有红色 Savvy 的 MySavvy icon，以后按它就打开。','A red Savvy MySavvy icon appears on your home screen. Tap it to open.')]]),
@@ -1081,6 +1084,7 @@ const FAQ=()=>[
   [L('登入时跳出「MySavvy 更新了」是什么？','What is the "MySavvy has been updated" message?'),L('MySavvy 有新功能时，登入会跳出来一次告诉你改了什么。按「知道了」就不会再出现。全部更新记录在这一页最下面的「最近更新」。','When MySavvy gets new features it shows you once after signing in. Tap Got it and it will not show again. Every update is listed under Recent updates at the bottom of this page.')],
   [L('Check in 时位置读不到？','Location does not work at check-in?'),L('去手机「设定」，让 Safari 或 Chrome 可以用位置，再按一次 Check in。读不到位置也可以打卡，会记录时间和你选的地点。','In your phone Settings, allow Safari or Chrome to use location, then tap Check in again. You can still check in without location; the time and the place you chose are recorded.')],
   [L('收不到通知？','Not getting notifications?'),L('① iPhone 一定要从主画面的 MySavvy icon 打开，在 Safari 里开不到。② 去手机「设定」→ 通知，确定 MySavvy（或 Chrome）是允许的。③ 打开「？使用说明」→「开启手机通知」再按一次。换手机或清除浏览器资料后要重新开。','1. On iPhone, open MySavvy from the home-screen icon; it does not work inside Safari. 2. In phone Settings → Notifications, make sure MySavvy (or Chrome) is allowed. 3. Open Help → Turn on phone notifications and tap Turn on again. After a new phone or clearing browser data, turn it on again.')],
+  [L('Huawei 手机的 icon 是灰色「G」？收不到通知？','Huawei phone shows a grey "G" icon, or no notifications?'),L('没有 Google 服务的 Huawei / Honor 手机，Chrome 只能做快捷方式，也收不到通知。请删掉那个 icon，改用「华为浏览器」打开 MySavvy →「添加到桌面」，就有红色 logo。通知方面照旧用 email 和 WhatsApp。','Huawei / Honor phones without Google services can only make a Chrome shortcut and cannot get notifications. Delete that icon, open MySavvy in Huawei Browser → Add to home screen for the red logo. You still get email and WhatsApp alerts.')],
   [L('下面的菜单跑到画面中间？','The bottom menu is in the middle of the screen?'),L('iPhone 打字后偶尔会这样，现在已经自动修正。如果还看到，往上或往下滑一下，或关掉 MySavvy 再打开。','This can happen on iPhone after typing; MySavvy now fixes it automatically. If you still see it, scroll a little, or close and reopen MySavvy.')],
   [L('按错假了怎么办？','Applied for the wrong leave?'),L('还没批准就自己取消再重新申请；已经批准就按「申请取消」。','If it is still waiting, cancel and apply again. If approved, tap Ask to cancel.')],
   [L('忘记 PIN 或输错太多次？','Forgot your PIN or got locked out?'),L('输错太多次要等 10 分钟。忘记了就找 Baba、Hui Min 或 Nicholas 重设。','After too many wrong tries, wait 10 minutes. If you forgot it, ask Baba, Hui Min or Nicholas to reset it.')],
@@ -1111,6 +1115,7 @@ const TOUR=()=>[
 const NEWS=()=>[
   {v:'2026-12-09.2',items:[   /* .2 = second update on the same day */
     ['bell',L('手机通知 🔔','Phone notifications 🔔'),L('首页按「🔔 开启通知」。有人请假会通知主管，批准或没批准会通知你，晚上 7pm 还没 Check out 也会提醒你。iPhone 要先把 MySavvy 加到主画面。','Tap 🔔 Turn on on Home. Managers are told when someone applies, you are told when your leave is decided, and you get a reminder at 7pm if you forgot to check out. On iPhone, add MySavvy to your home screen first.')],
+    ['home',L('Huawei 手机：用华为浏览器加到桌面','Huawei phones: add from Huawei Browser'),L('Huawei / Honor 手机请用「华为浏览器」→「添加到桌面」，才会有红色 MySavvy logo。没有 Google 服务的手机收不到通知，email 和 WhatsApp 照旧。','On Huawei / Honor phones use Huawei Browser → Add to home screen to get the red MySavvy logo. Phones without Google services cannot get notifications; email and WhatsApp still work.')],
     ['home',L('修好：iPhone 下面的菜单跑到中间','Fixed: bottom menu floating mid-screen on iPhone'),L('从主画面打开 MySavvy 时，菜单会好好留在最下面。','When you open MySavvy from the home screen, the menu now stays at the bottom.')]]},
   {v:'2026-12-09',items:[
     ['clock',L('Check in 可以选地点','Choose where you check in'),L('按 Check in 后选 Klang Sentral、Setia Indah 或「外出 Out of office」。外出要选原因，例如见客户、带团。Check out 也一样。','After tapping Check in, choose Klang Sentral, Setia Indah or Out of office. For Out of office, pick a reason such as a client visit or a tour. Check out works the same way.')],
