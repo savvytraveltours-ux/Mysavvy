@@ -983,6 +983,7 @@ function helpSecs(){
     [L('同事要取消已批准的假，也在这里按「同意取消」或「不同意取消」。','Requests to cancel approved leave come here too: Agree or Do not agree.')]]});
   H.push({boss:1,c:'med',i:'clock',t:L('团队打卡 + 月报表（主管）','Team check-ins and monthly report (managers)'),s:[
     [L('按「打卡」，下面是「我团队的打卡」：今天谁到了、谁在外面、谁请假。','In the Check-in tab, My team\'s check-ins shows who is in, outside or on leave today.')],
+    [L('每天的记录会写同事选的地点；外出会写原因。如果选了办公室但 GPS 离很远，会标 ⚠，只是记录。','Each day shows the place they chose, and the reason when they were out. ⚠ means GPS was far from the office they chose; it is only a record.')],
     [L('点同事名字看他整个月的记录，点地点可以在 Google Maps 打开。','Tap a name for their month; tap a place to open it in Google Maps.')],
     [L('左右箭头换月份，按「⬇ 下载本月总表（Excel）」拿月报表。','Use the arrows to change month, then tap Monthly summary (Excel) to download the report.')]],
     tip:L('只是记录，不算迟到早退。','Records only, no late marks.')});
@@ -998,6 +999,8 @@ function helpSecs(){
   return H;
 }
 const FAQ=()=>[
+  [L('Check in 要选哪一个？','Which place do I choose at check-in?'),L('在哪间办公室就选哪间（Klang Sentral 或 Setia Indah）。见客户、带团、去机场、出去办事就选「外出 Out of office」再选原因；选「其他」要写一句备注。','Choose the office you are in (Klang Sentral or Setia Indah). For a client visit, tour, airport run or errand choose Out of office and pick a reason; for Other, add a short note.')],
+  [L('登入时跳出「MySavvy 更新了」是什么？','What is the "MySavvy has been updated" message?'),L('MySavvy 有新功能时，登入会跳出来一次告诉你改了什么。按「知道了」就不会再出现。全部更新记录在这一页最下面的「最近更新」。','When MySavvy gets new features it shows you once after signing in. Tap Got it and it will not show again. Every update is listed under Recent updates at the bottom of this page.')],
   [L('Check in 时位置读不到？','Location does not work at check-in?'),L('去手机「设定」，让 Safari 或 Chrome 可以用位置，再按一次 Check in。读不到位置也可以打卡，会记录时间和你选的地点。','In your phone Settings, allow Safari or Chrome to use location, then tap Check in again. You can still check in without location; the time and the place you chose are recorded.')],
   [L('按错假了怎么办？','Applied for the wrong leave?'),L('还没批准就自己取消再重新申请；已经批准就按「申请取消」。','If it is still waiting, cancel and apply again. If approved, tap Ask to cancel.')],
   [L('忘记 PIN 或输错太多次？','Forgot your PIN or got locked out?'),L('输错太多次要等 10 分钟。忘记了就找 Baba、Hui Min 或 Nicholas 重设。','After too many wrong tries, wait 10 minutes. If you forgot it, ask Baba, Hui Min or Nicholas to reset it.')],
@@ -1011,6 +1014,7 @@ function vHelp(){
     let pre='';if(x.boss&&!bossHead){bossHead=true;pre='<p class="help-sec">'+L('主管 / 管理','Managers and admin')+'</p>';}
     return pre+'<details'+(n===0&&!st.helpOpen?' open':'')+'><summary><span class="help-i k-'+x.c+'">'+ic(x.i,20)+'</span><span>'+x.t+'</span></summary><ol class="help-steps">'+x.s.map(s=>'<li>'+s[0]+'</li>').join('')+'</ol>'+(x.tip?'<p class="help-tip">'+x.tip+'</p>':'')+'</details>';}).join('')+'</div>';
   h+='<p class="help-sec">'+L('常见问题','Common questions')+'</p><div class="help-acc">'+FAQ().map(f=>'<details><summary><span>'+f[0]+'</span></summary><p class="help-a">'+f[1]+'</p></details>').join('')+'</div>';
+  h+='<p class="help-sec">'+L('最近更新','Recent updates')+'</p><div class="help-acc">'+NEWS().map((n,k)=>'<details'+(k===0?' open':'')+'><summary><span>'+dLong(parse(n.v))+'</span></summary><ul class="news-list" style="padding:4px 16px 14px">'+n.items.map(i=>'<li><span>'+ic(i[0],22)+'</span><span><b>'+i[1]+'</b><p>'+i[2]+'</p></span></li>').join('')+'</ul></details>').join('')+'</div>';
   if(INSTALL&&!IS_APP)h+='<button class="primary" data-act="install">'+L('安装 MySavvy app','Install the MySavvy app')+'</button>';
   if(!inHR()&&st.user.inLeave)h+='<button class="ghost" data-act="tourAgain" style="align-self:flex-start">'+L('再看一次导览','Show the tour again')+'</button>';
   return h+'</section>';
@@ -1023,11 +1027,12 @@ const TOUR=()=>[
   ['[data-act="help"]',L('不会用？按这里','Need help? Tap here'),L('随时按「？使用说明」看一步一步的教学。','Tap Help any time for step-by-step guides.')]
 ];
 /* ---------- 新功能 alert: shown once per person after an update ----------
-   EVERY UPDATE: add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
+   EVERY UPDATE: (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
   {v:'2026-12-09',items:[
     ['clock',L('Check in 可以选地点','Choose where you check in'),L('按 Check in 后选 Klang Sentral、Setia Indah 或「外出 Out of office」。外出要选原因，例如见客户、带团。Check out 也一样。','After tapping Check in, choose Klang Sentral, Setia Indah or Out of office. For Out of office, pick a reason such as a client visit or a tour. Check out works the same way.')],
-    ['home',L('MySavvy 可以放到手机主画面','Put MySavvy on your home screen'),L('像 app 一样，按 icon 就打开，全屏。步骤在「？使用说明」→「把 MySavvy 放到手机主画面」。','It opens full screen from an icon, like an app. Steps are in Help → Put MySavvy on your phone like an app.')]]}
+    ['home',L('MySavvy 可以放到手机主画面','Put MySavvy on your home screen'),L('像 app 一样，按 icon 就打开，全屏。步骤在「？使用说明」→「把 MySavvy 放到手机主画面」。','It opens full screen from an icon, like an app. Steps are in Help → Put MySavvy on your phone like an app.')],
+    ['list',L('有新功能会通知你','You will be told about new features'),L('以后 MySavvy 更新，登入时会跳出来告诉你改了什么。全部记录在「？使用说明」最下面的「最近更新」。','When MySavvy is updated, you will see what changed after signing in. All updates are listed under Recent updates at the bottom of Help.')]]}
 ];
 function newsFor(u){
   const k='mysavvy-news-'+u.u,seen=LS(k),all=NEWS(),latest=all[0].v;
