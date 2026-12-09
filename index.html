@@ -229,6 +229,8 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .tag.t-note{background:var(--surface-2);color:var(--ink)} .tag.t-event{background:var(--accent-soft);color:var(--accent)}
 .tag.t-pin{background:var(--warn-soft);color:var(--warn)} .tag.t-smp{border:1px dashed var(--line);color:var(--ink-2)} .tag.t-off{background:var(--surface-2);color:var(--ink-2)}
 .nudge.news{background:var(--accent-soft);color:var(--accent)}
+.pushc{display:flex;gap:12px;align-items:flex-start;background:var(--accent-soft);border-radius:18px;padding:14px 16px}
+.pushc-i{color:var(--accent);flex:none;margin-top:2px} .pushc b{display:block;font-size:16px} .pushc p{margin:4px 0 10px;font-size:14px;line-height:1.45} .pushc .acts{display:flex;gap:8px;flex-wrap:wrap}
 .off{opacity:.55}
 .row .ghost{flex:none}
 .formbox{background:var(--surface);border:2px solid var(--line);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:14px}
@@ -372,6 +374,61 @@ let INSTALL=null;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();INSTALL=e;});
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 
+/* ---------- push notifications (Firebase Cloud Messaging) ----------
+   Staff tap 「开启通知」 once per phone. The token goes to the Sheet tab 推送; the Sheet sends
+   pushes for: new leave request -> approver, approved/rejected -> staff, 7pm no check-out -> staff.
+   sw.js shows them. iPhone: only works when MySavvy was added to the home screen (iOS 16.4+). */
+const FB_CFG={apiKey:'%%FB_APIKEY%%',authDomain:'%%FB_PROJECT%%.firebaseapp.com',projectId:'%%FB_PROJECT%%',messagingSenderId:'%%FB_SENDER%%',appId:'%%FB_APPID%%'};
+const FB_VAPID='%%FB_VAPID%%';
+const FB_SDK='https://www.gstatic.com/firebasejs/12.6.0/';
+const PUSH_READY=!/%%/.test(FB_CFG.apiKey+FB_VAPID);
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function pushState(){
+  if(!PUSH_READY||!st.user||!st.user.u)return 'none';
+  if(IS_IOS&&!IS_APP)return 'ios';
+  if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window))return 'none';
+  if(Notification.permission==='denied')return 'denied';
+  if(Notification.permission==='granted'&&LS('mysavvy-push-'+st.user.u))return 'on';
+  return 'off';
+}
+async function fcmToken(){
+  const A=await import(FB_SDK+'firebase-app.js'),M=await import(FB_SDK+'firebase-messaging.js');
+  const fb=A.getApps().length?A.getApp():A.initializeApp(FB_CFG);
+  const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+  return M.getToken(M.getMessaging(fb),{vapidKey:FB_VAPID,serviceWorkerRegistration:reg});
+}
+const devName=()=>{const ua=navigator.userAgent;return (/iPhone|iPad/.test(ua)?'iPhone':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'Mac':'Other')+(IS_APP?' app':' browser');};
+async function pushOn(){
+  const u=st.user;let perm='default';
+  try{perm=await Notification.requestPermission();}catch(e){perm=Notification.permission;}
+  if(perm!=='granted'){st.flash={k:'warn',t:L('你没有允许通知。想开的话，去手机「设定」→ 通知，让 MySavvy（或 Chrome / Safari）可以发通知，再按一次。','Notifications were not allowed. To turn them on, go to your phone Settings → Notifications, allow MySavvy (or Chrome / Safari), then tap again.')};render();return;}
+  st.busy=true;render();
+  try{
+    const tok=await fcmToken();if(!tok)throw new Error('no token');
+    const r=await api('pushReg',{ptoken:tok,dev:devName()});if(!r.ok)throw new Error(r.err);
+    LS('mysavvy-push-'+u.u,tok);LS('mysavvy-pushchk-'+u.u,iso(TODAY));
+    st.flash={k:'ok',t:L('通知开好了 🔔 你应该马上会收到一个测试通知。','Notifications are on 🔔 You should get a test notification now.')};
+  }catch(e){console.warn('push',e);st.flash={k:'warn',t:L('开不到通知，请检查网络再试一次。','Could not turn on notifications. Check your internet and try again.')};}
+  st.busy=false;render();window.scrollTo(0,0);
+}
+/* once a day: make sure the Sheet still has this phone's current token (it can change) */
+function pushCheck(){
+  const u=st.user;if(pushState()!=='on'||LS('mysavvy-pushchk-'+u.u)===iso(TODAY))return;
+  fcmToken().then(tok=>{if(!tok)return;LS('mysavvy-pushchk-'+u.u,iso(TODAY));
+    if(tok!==LS('mysavvy-push-'+u.u))return api('pushReg',{ptoken:tok,dev:devName(),quiet:true}).then(r=>{if(r.ok)LS('mysavvy-push-'+u.u,tok);});}).catch(e=>console.warn('push',e));
+}
+function pushOffFor(u,t){const k='mysavvy-push-'+u,tok=LS(k);if(!tok)return Promise.resolve();try{localStorage.removeItem(k);}catch(e){}return api('pushOff',{token:t,ptoken:tok}).catch(()=>{});}
+function pushCard(){
+  const s=pushState(),u=st.user;
+  if(s!=='off'&&s!=='ios')return '';
+  const later=LS('mysavvy-pushlater-'+u.u);if(later&&later>iso(TODAY))return '';
+  const boss=reportsOf(u.u).length>0;
+  const what=boss?L('有人请假、批假结果、7pm 还没 Check out，手机会马上通知你。','Get a phone alert when someone applies for leave, when your leave is decided, and at 7pm if you forgot to check out.'):L('批假结果、7pm 还没 Check out，手机会马上通知你。','Get a phone alert when your leave is decided, and at 7pm if you forgot to check out.');
+  return '<section class="pushc"><span class="pushc-i">'+ic('bell',24)+'</span><div><b>'+L('开启手机通知','Turn on phone notifications')+'</b><p>'+(s==='ios'?L('iPhone 要先把 MySavvy 加到主画面，从主画面的 icon 打开，才可以收通知。','On iPhone, first add MySavvy to your home screen and open it from that icon. Then you can turn on notifications.'):what)+'</p><div class="acts">'+
+    (s==='ios'?'<button class="btn yes" data-act="help">'+L('看步骤','Show me how')+'</button>':'<button class="btn yes" data-act="pushOn">🔔 '+L('开启通知','Turn on')+'</button>')+
+    '<button class="btn" data-act="pushLater">'+L('以后再说','Later')+'</button></div></div></section>';
+}
+
 /* ---------- connection to the Google Sheet (Apps Script web app) ---------- */
 const API_URL='https://script.google.com/macros/s/AKfycbxzpruhVwtt_7Gt-lMnMzt-JqroYrYDtLsTEVIO_hAyFo4FsRL5K6KVuqOMb9Rykxyn1g/exec';
 const API=(function(){try{const q=new URLSearchParams(location.search).get('api');if(q&&/^https?:\/\//.test(q))return q;}catch(e){}return API_URL;})();
@@ -431,7 +488,7 @@ const dayWord=n=>L('天',n===1||n===0.5?'day':'days');
 const halfTxt=h=>h==='AM'?L('上午','morning'):L('下午','afternoon');
 const daysTxt=r=>r.half?L('半天（'+halfTxt(r.half)+'）','half a day ('+halfTxt(r.half)+')'):fmtN(r.days)+' '+dayWord(r.days);
 const rangeTxt=r=>r.start===r.end?dLong(parse(r.start)):dLong(parse(r.start))+' → '+dLong(parse(r.end));
-const P={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',tick:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',cross:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>',bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',x:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',left:'<path d="M15 5l-7 7 7 7"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.6c2.6.2 4.2 1.9 4.6 4.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',news:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>'};
+const P={bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',tick:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',cross:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>',bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',x:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',left:'<path d="M15 5l-7 7 7 7"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.6c2.6.2 4.2 1.9 4.6 4.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',news:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>'};
 const ic=(n,s)=>'<svg class="ic" viewBox="0 0 24 24" width="'+(s||24)+'" height="'+(s||24)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[n]+'</svg>';
 const TICON={annual:'sun',medical:'cross',emergency:'bolt',hospital:'cross',replacement:'cal',tour:'people'};
 function rel(ms){
@@ -743,6 +800,7 @@ function vHome(){
   if(n)h+='<button class="nudge" data-act="tab" data-tab="approve"><b class="num">'+n+'</b><span>'+L('张申请在等你批准','request'+(n===1?' is':'s are')+' waiting for you')+'</span><i>'+L('去看看 →','Review →')+'</i></button>';
   const nu=unread(u.u);
   if(nu)h+='<button class="nudge news" data-act="tab" data-tab="posts"><b class="num">'+nu+'</b><span>'+L('则新公告','new announcement'+(nu===1?'':'s'))+'</span><i>'+L('去看看 →','Read →')+'</i></button>';
+  h+=pushCard();
   h+=clockCard();
   h+='<section class="hero"><p class="hero-l">'+L('你的 Annual leave 还有','Annual leave you have left')+'</p><div class="hero-n num">'+fmtN(us.remain)+'<small>'+dayWord(us.remain)+'</small></div>'+dots(us)+'<p class="hero-f num">'+L('全年 '+fmtN(us.ent)+' 天 · 已用 '+fmtN(us.used)+' 天',fmtN(us.ent)+' days a year · '+fmtN(us.used)+' used')+(us.pend?L(' · '+fmtN(us.pend)+' 天等批准中',' · '+fmtN(us.pend)+' waiting for approval'):'')+'</p></section>';
   h+='<div class="bal-row num"><span>'+L('Replacement 剩 '+fmtN(us.repl)+' 天','Replacement left: '+fmtN(us.repl))+(us.soon?L('（'+fmtN(us.soon.days)+' 天在 '+dShort(parse(us.soon.exp))+' 前要用）',' ('+fmtN(us.soon.days)+' to use by '+dShort(parse(us.soon.exp))+')'):'')+'</span><span>'+L('MC 已用 '+fmtN(us.mc)+' / '+us.mcLimit+' 天','MC used: '+fmtN(us.mc)+' of '+us.mcLimit)+'</span></div>';
@@ -943,6 +1001,14 @@ function helpSecs(){
     [L('按右上角 ⋮，再按「安装应用 / Install app」或「加到主画面」。','Tap ⋮ at the top right, then Install app or Add to Home screen.')],
     [L('主画面会有红色 Savvy 的 MySavvy icon，以后按它就打开。','A red Savvy MySavvy icon appears on your home screen. Tap it to open.')]]),
     tip:L('只要做一次。登入会记住，更新也会自动拿到。iPhone 一定要用 Safari 加。','Do it once. You stay signed in and updates come automatically. On iPhone it must be added from Safari.')});
+  {const ps=pushState();
+  H.push({c:'emg',i:'bell',t:L('开启手机通知 🔔','Turn on phone notifications 🔔'),s:[
+    [L('会通知你：主管 → 有人申请请假 / MC；同事 → 你的假批准了或没批准；晚上 7pm 左右 → 今天 Check in 了但还没 Check out。','You get alerts for: managers → someone applied for leave or MC; everyone → your leave was approved or not; around 7pm → you checked in today but have not checked out.')],
+    IS_IOS?[L('iPhone：先照上面的步骤把 MySavvy 加到主画面，然后从主画面的 icon 打开（iOS 16.4 以上）。','iPhone: first add MySavvy to your home screen (steps above), then open it from that icon (iOS 16.4 or later).')]:[L('Android：用 Chrome 或主画面的 MySavvy app 都可以。','Android: works in Chrome or in the MySavvy app on your home screen.')],
+    [L('首页按「🔔 开启通知」，手机问的时候按「允许 / Allow」。','On Home tap 🔔 Turn on, then tap Allow when your phone asks.')],
+    [L('马上会收到一个测试通知，就代表开好了。每一部手机要开一次。','You get a test notification straight away. Do this once on each phone.')]],
+    tip:ps==='on'?L('这部手机的通知已经开了 ✅','Notifications are on for this phone ✅'):ps==='denied'?L('你之前按了「不允许」。去手机「设定」→ 通知，让 MySavvy / Chrome / Safari 可以通知，再回来按开启。','You blocked notifications before. Go to phone Settings → Notifications, allow MySavvy / Chrome / Safari, then come back and tap Turn on.'):L('Email 和 WhatsApp 照旧，通知是多一个提醒。','Email and WhatsApp still work as before; notifications are an extra reminder.'),
+    btn:ps==='off'});}
   if(staff){
   H.push({c:'ok',i:'clock',t:'Check in / Check out',s:[
     [L('到公司后，在首页的「今天打卡」按 Check in。','When you arrive, tap Check in under Today\'s check-in on Home.')],
@@ -1002,6 +1068,7 @@ const FAQ=()=>[
   [L('Check in 要选哪一个？','Which place do I choose at check-in?'),L('在哪间办公室就选哪间（Klang Sentral 或 Setia Indah）。见客户、带团、去机场、出去办事就选「外出 Out of office」再选原因；选「其他」要写一句备注。','Choose the office you are in (Klang Sentral or Setia Indah). For a client visit, tour, airport run or errand choose Out of office and pick a reason; for Other, add a short note.')],
   [L('登入时跳出「MySavvy 更新了」是什么？','What is the "MySavvy has been updated" message?'),L('MySavvy 有新功能时，登入会跳出来一次告诉你改了什么。按「知道了」就不会再出现。全部更新记录在这一页最下面的「最近更新」。','When MySavvy gets new features it shows you once after signing in. Tap Got it and it will not show again. Every update is listed under Recent updates at the bottom of this page.')],
   [L('Check in 时位置读不到？','Location does not work at check-in?'),L('去手机「设定」，让 Safari 或 Chrome 可以用位置，再按一次 Check in。读不到位置也可以打卡，会记录时间和你选的地点。','In your phone Settings, allow Safari or Chrome to use location, then tap Check in again. You can still check in without location; the time and the place you chose are recorded.')],
+  [L('收不到通知？','Not getting notifications?'),L('① iPhone 一定要从主画面的 MySavvy icon 打开，在 Safari 里开不到。② 去手机「设定」→ 通知，确定 MySavvy（或 Chrome）是允许的。③ 打开「？使用说明」→「开启手机通知」再按一次。换手机或清除浏览器资料后要重新开。','1. On iPhone, open MySavvy from the home-screen icon; it does not work inside Safari. 2. In phone Settings → Notifications, make sure MySavvy (or Chrome) is allowed. 3. Open Help → Turn on phone notifications and tap Turn on again. After a new phone or clearing browser data, turn it on again.')],
   [L('按错假了怎么办？','Applied for the wrong leave?'),L('还没批准就自己取消再重新申请；已经批准就按「申请取消」。','If it is still waiting, cancel and apply again. If approved, tap Ask to cancel.')],
   [L('忘记 PIN 或输错太多次？','Forgot your PIN or got locked out?'),L('输错太多次要等 10 分钟。忘记了就找 Baba、Hui Min 或 Nicholas 重设。','After too many wrong tries, wait 10 minutes. If you forgot it, ask Baba, Hui Min or Nicholas to reset it.')],
   [L('还有问题？','Still stuck?'),L('WhatsApp HR 或你的主管。','WhatsApp HR or your approver.')]
@@ -1012,7 +1079,7 @@ function vHelp(){
   const secs=helpSecs();let bossHead=false;
   h+='<div class="help-acc">'+secs.map((x,n)=>{
     let pre='';if(x.boss&&!bossHead){bossHead=true;pre='<p class="help-sec">'+L('主管 / 管理','Managers and admin')+'</p>';}
-    return pre+'<details'+(n===0&&!st.helpOpen?' open':'')+'><summary><span class="help-i k-'+x.c+'">'+ic(x.i,20)+'</span><span>'+x.t+'</span></summary><ol class="help-steps">'+x.s.map(s=>'<li>'+s[0]+'</li>').join('')+'</ol>'+(x.tip?'<p class="help-tip">'+x.tip+'</p>':'')+'</details>';}).join('')+'</div>';
+    return pre+'<details'+(n===0&&!st.helpOpen?' open':'')+'><summary><span class="help-i k-'+x.c+'">'+ic(x.i,20)+'</span><span>'+x.t+'</span></summary><ol class="help-steps">'+x.s.map(s=>'<li>'+s[0]+'</li>').join('')+'</ol>'+(x.tip?'<p class="help-tip">'+x.tip+'</p>':'')+(x.btn?'<button class="btn yes" data-act="pushOn" style="margin:0 16px 14px">🔔 '+L('开启通知','Turn on')+'</button>':'')+'</details>';}).join('')+'</div>';
   h+='<p class="help-sec">'+L('常见问题','Common questions')+'</p><div class="help-acc">'+FAQ().map(f=>'<details><summary><span>'+f[0]+'</span></summary><p class="help-a">'+f[1]+'</p></details>').join('')+'</div>';
   h+='<p class="help-sec">'+L('最近更新','Recent updates')+'</p><div class="help-acc">'+NEWS().map((n,k)=>'<details'+(k===0?' open':'')+'><summary><span>'+dLong(parse(n.v))+'</span></summary><ul class="news-list" style="padding:4px 16px 14px">'+n.items.map(i=>'<li><span>'+ic(i[0],22)+'</span><span><b>'+i[1]+'</b><p>'+i[2]+'</p></span></li>').join('')+'</ul></details>').join('')+'</div>';
   if(INSTALL&&!IS_APP)h+='<button class="primary" data-act="install">'+L('安装 MySavvy app','Install the MySavvy app')+'</button>';
@@ -1029,6 +1096,8 @@ const TOUR=()=>[
 /* ---------- 新功能 alert: shown once per person after an update ----------
    EVERY UPDATE: (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
+  {v:'2026-12-09.2',items:[   /* .2 = second update on the same day */
+    ['bell',L('手机通知 🔔','Phone notifications 🔔'),L('首页按「🔔 开启通知」。有人请假会通知主管，批准或没批准会通知你，晚上 7pm 还没 Check out 也会提醒你。iPhone 要先把 MySavvy 加到主画面。','Tap 🔔 Turn on on Home. Managers are told when someone applies, you are told when your leave is decided, and you get a reminder at 7pm if you forgot to check out. On iPhone, add MySavvy to your home screen first.')]]},
   {v:'2026-12-09',items:[
     ['clock',L('Check in 可以选地点','Choose where you check in'),L('按 Check in 后选 Klang Sentral、Setia Indah 或「外出 Out of office」。外出要选原因，例如见客户、带团。Check out 也一样。','After tapping Check in, choose Klang Sentral, Setia Indah or Out of office. For Out of office, pick a reason such as a client visit or a tour. Check out works the same way.')],
     ['home',L('MySavvy 可以放到手机主画面','Put MySavvy on your home screen'),L('像 app 一样，按 icon 就打开，全屏。步骤在「？使用说明」→「把 MySavvy 放到手机主画面」。','It opens full screen from an icon, like an app. Steps are in Help → Put MySavvy on your phone like an app.')],
@@ -1087,6 +1156,7 @@ function afterSignIn(must){
   st.loginErr='';st.flash=null;st.form=null;st.done=null;st.hr=false;st.attU=null;st.attTeam=null;st.attErr='';
   st.cal=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);st.attM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
   go(must?'newpin':!st.user.inLeave?'admin':'home');
+  if(!must)setTimeout(pushCheck,1500);
 }
 function signedOut(msg){saveToken(null);st.user=null;st.newsDone=false;st.hr=false;st.loginErr=msg||'';st.busy=false;render();}
 async function reloadData(){
@@ -1187,7 +1257,7 @@ document.addEventListener('click',function(e){
   const a=b.dataset.act,r=b.dataset.id?reqs.find(x=>String(x.id)===b.dataset.id):null;
   if(st.busy&&a!=='lang')return;
   if(a==='lang'){lang=b.dataset.v==='zh'?'zh':'en';try{localStorage.setItem('mysavvy-lang',lang);}catch(err){}render();}
-  else if(a==='logout'){const t=TOKEN;api('logout',{token:t}).catch(()=>{});st.flash=null;signedOut('');}
+  else if(a==='logout'){const t=TOKEN,who=st.user&&st.user.u;pushOffFor(who,t).then(()=>api('logout',{token:t})).catch(()=>{});st.flash=null;signedOut('');}
   else if(a==='hr'){st.hr=!st.hr;st.flash=null;st.pinMsg='';go(st.hr?'admin':'home');}
   else if(a==='tab'){st.flash=null;st.done=null;go(b.dataset.tab);}
   else if(a==='help'){st.flash=null;st.done=null;go('help');}
@@ -1213,6 +1283,8 @@ document.addEventListener('click',function(e){
   else if(a==='pick'){b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));if(b.parentNode.dataset.group==='ptype')document.getElementById('evBox').hidden=b.dataset.v!=='event';}
   else if(a==='resetPin'){const who=byU[b.dataset.u];if(!who)return;st.pinMsg='';act('resetPin',{u:who.u},function(r){st.pinMsg=L(who.nick+' 的临时 PIN 是 '+r.pin+'，请私下告诉他。他登入后要换成自己的 PIN。',who.nick+"'s temporary PIN is "+r.pin+'. Tell them privately. They choose their own PIN after signing in.');});}
   else if(a==='install'&&INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;render();});}
+  else if(a==='pushOn'){pushOn();}
+  else if(a==='pushLater'){if(st.user)LS('mysavvy-pushlater-'+st.user.u,iso(addDays(TODAY,7)));render();}
   else if(a==='newsOk'){newsSeen();render();}
   else if(a==='newsHelp'){newsSeen();st.flash=null;st.done=null;go('help');}
   else if(a==='punch'){doPunch();}
