@@ -1,6 +1,6 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-09.5">
+<meta name="mysavvy-build" content="2026-12-12.1">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -348,7 +348,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .tour-skip{background:none;border:0;color:var(--ink-2);font-weight:700;padding:10px;min-height:44px}
 .tour-next{width:auto;min-height:44px;padding:10px 18px}
 </style>
-
+</head><body>
 <div id="app"></div>
 
 <script>
@@ -398,6 +398,21 @@ const FB_VAPID='BEbz0xJVr3qzKjtodnr8pHho69omki1S2b2XqGGKJ9PorGT21MxOEwUOyUw7F2lA
 const FB_SDK='https://www.gstatic.com/firebasejs/12.6.0/';
 const PUSH_READY=!/%%/.test(FB_CFG.apiKey+FB_VAPID);
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+/* Opened from a link inside WhatsApp / Facebook / Instagram / WeChat / LINE / TikTok: that app's own mini browser.
+   Sign-in is separate from the home-screen app, Add to Home Screen and notifications don't work there, and location often fails. */
+const IN_APP=(function(){const ua=navigator.userAgent||'';
+  const m=/MicroMessenger/i.test(ua)?'WeChat':/WhatsApp/i.test(ua)?'WhatsApp':/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)?'Facebook':/Instagram/i.test(ua)?'Instagram':/\bLine\//i.test(ua)?'LINE':/musical_ly|BytedanceWebview|TikTok/i.test(ua)?'TikTok':/Android.*; wv\)/.test(ua)?'app':'';
+  return m;})();
+function inAppBar(){
+  if(!IN_APP||IS_APP||LS('mysavvy-inapp-ok')===iso(TODAY))return '';
+  const url=location.origin+location.pathname,android=/Android/i.test(navigator.userAgent);
+  const name=IN_APP==='app'?L('别的 app','another app'):IN_APP;
+  return '<div class="note warn inapp" role="status" style="margin:12px 16px 0;flex-direction:column;align-items:stretch;gap:8px"><span>'+
+    L('你现在是在 '+name+' 里面打开 MySavvy。这里不能加到主画面、不能开通知，位置也常常读不到。','You opened MySavvy inside '+name+'. Here you cannot add it to your home screen or turn on notifications, and location often fails.')+' '+
+    (IS_IOS?L('请按右下角或右上角的 Safari 🧭 / ⋯ →「在 Safari 打开」。','Tap the Safari 🧭 or ⋯ button → Open in Safari.'):L('请按右上角 ⋮ →「在浏览器打开 / Open in Chrome」。','Tap ⋮ at the top right → Open in browser / Open in Chrome.'))+'</span><span class="acts" style="display:flex;gap:8px;flex-wrap:wrap">'+
+    (android&&IN_APP!=='WeChat'?'<a class="btn yes" style="text-decoration:none;display:inline-flex;align-items:center" href="intent://'+esc(url.replace(/^https?:\/\//,''))+'#Intent;scheme=https;package=com.android.chrome;end">'+L('用 Chrome 打开','Open in Chrome')+'</a>':'')+
+    '<button class="btn" data-act="inappCopy">'+L('复制链接','Copy link')+'</button><button class="btn" data-act="inappOk">'+L('知道了','OK')+'</button></span></div>';
+}
 function pushState(){
   if(!PUSH_READY||!st.user||!st.user.u)return 'none';
   if(IS_IOS&&!IS_APP)return 'ios';
@@ -450,11 +465,21 @@ const API=(function(){try{const q=new URLSearchParams(location.search).get('api'
 const API_READY=/^https:\/\//.test(API)||/^http:\/\/(localhost|127\.0\.0\.1)/.test(API);
 let TOKEN=null;try{TOKEN=localStorage.getItem('mysavvy-token');}catch(e){}
 function saveToken(t){TOKEN=t||null;try{if(t)localStorage.setItem('mysavvy-token',t);else localStorage.removeItem('mysavvy-token');}catch(e){}}
+/* Phones on weak signal can wait forever for an answer. Give up after 40 s (90 s when a MC photo is uploaded)
+   and tell the person to tap again. NET_SLOW tells the error message which one happened. */
+let NET_SLOW=false;
 async function api(action,body){
-  const res=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({action:action,token:TOKEN},body||{}))});
-  if(!res.ok)throw new Error('http '+res.status);
-  return res.json();
+  const big=!!(body&&body.leave&&body.leave.mc),ctl=window.AbortController?new AbortController():null;
+  const tm=ctl?setTimeout(function(){ctl.abort();},big?90000:40000):null;
+  NET_SLOW=false;
+  try{
+    const res=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({action:action,token:TOKEN},body||{})),signal:ctl?ctl.signal:undefined});
+    if(!res.ok)throw new Error('http '+res.status);
+    return await res.json();
+  }catch(e){if(e&&e.name==='AbortError'){NET_SLOW=true;throw new Error('timeout');}throw e;}
+  finally{if(tm)clearTimeout(tm);}
 }
+const netErr=()=>NET_SLOW?L('网络太慢，MySavvy 等了很久都没有回应。请到信号好一点的地方，再按一次。','The connection is too slow and MySavvy got no answer. Move to a spot with better signal and tap again.'):L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');
 
 /* ---------- people + records: filled from the Sheet by loadData() ---------- */
 let S=[],byU={},reqs=[],OFFICES=[],att=[],SHEET_DATA=null;
@@ -652,7 +677,10 @@ function farTag(p){
   const o=OFFICES.find(x=>x.id===p.place);
   if(!o)return '';
   if(!p.pos)return ' <span class="place p-unk">'+L('没有 GPS','No GPS')+'</span>';
-  if(p.d!=null&&p.d>o.r)return ' <span class="place p-far">⚠ GPS '+L('离 ','')+kmTxt(p.d)+L('',' away')+'</span>';
+  if(p.d!=null&&p.d>o.r){
+    if(p.pos.acc&&p.pos.acc>500&&p.d-p.pos.acc<=o.r)return ' <span class="place p-unk">'+L('GPS 不准（误差 '+kmTxt(p.pos.acc)+'）','Rough GPS (±'+kmTxt(p.pos.acc)+')')+'</span>';
+    return ' <span class="place p-far">⚠ GPS '+L('离 ','')+kmTxt(p.d)+L('',' away')+'</span>';
+  }
   return '';
 }
 const mapLink=p=>p&&p.pos?'<a class="maplink" href="https://www.google.com/maps?q='+p.pos.lat.toFixed(5)+','+p.pos.lng.toFixed(5)+'" target="_blank" rel="noopener">'+L('地图','Map')+'</a>':'';
@@ -687,7 +715,7 @@ function clockCard(){
 function getPos(){
   return new Promise(function(res){
     if(!navigator.geolocation){res({pos:null,why:'none'});return;}
-    navigator.geolocation.getCurrentPosition(function(g){res({pos:{lat:g.coords.latitude,lng:g.coords.longitude,acc:Math.round(g.coords.accuracy)}});},function(err){res({pos:null,why:err&&err.code===1?'denied':'fail'});},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+    navigator.geolocation.getCurrentPosition(function(g){res({pos:{lat:g.coords.latitude,lng:g.coords.longitude,acc:Math.round(g.coords.accuracy)}});},function(err){res({pos:null,why:!err?'fail':err.code===1?'denied':err.code===2?'off':err.code===3?'slow':'fail'});},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
   });
 }
 async function doPunch(){
@@ -711,10 +739,21 @@ function pickHTML(){
     h+='<input id="pick-note" maxlength="80" placeholder="'+L('备注，例如客户名字（可以不写）','Note, e.g. client name (optional)')+'" value="'+esc(p.note||'')+'">';
   }
   if(p.err)h+='<div class="note warn" role="status">'+esc(p.err)+'</div>';
-  if(!p.pos)h+='<p class="hint" style="margin:0">'+(p.why==='denied'?L('你没有允许读取位置，只会记录时间和你选的地点。','Location is not allowed, so only the time and your choice are recorded.'):L('这次读不到位置，只会记录时间和你选的地点。','Could not get your location, so only the time and your choice are recorded.'))+'</p>';
+  if(!p.pos)h+='<div class="note warn" style="flex-direction:column;align-items:stretch;gap:6px"><span>'+locHelp(p.why)+'</span><span>'+L('不开也可以打卡，只会记录时间和你选的地点。','You can still check in; only the time and your choice are recorded.')+'</span>'+(p.why!=='denied'?'<button class="link" data-act="punch">'+L('↻ 再读一次位置','↻ Try location again')+'</button>':'')+'</div>';
+  else if(p.pos.acc>500)h+='<p class="hint" style="margin:0">'+L('手机给的位置不准（误差约 '+kmTxt(p.pos.acc)+'）。','Your phone gave a rough location (about '+kmTxt(p.pos.acc)+' off).')+(IS_IOS?L(' iPhone 请到 设定 → 隐私与安全 → 定位服务 → Safari 网站，打开「精确位置」。',' On iPhone: Settings → Privacy & Security → Location Services → Safari Websites, turn on Precise Location.'):L(' 请打开手机的「位置 / GPS」和「精确位置」。',' Turn on Location / GPS and precise location on your phone.'))+'</p>';
   h+='<button class="primary big'+(isIn?'':' outb')+'" data-act="pickGo"'+(st.busy?' disabled':'')+'>'+ic('clock',26)+(isIn?'Check in':'Check out')+'</button>';
   h+='<button class="link" data-act="pickNo">'+L('取消','Cancel')+'</button></div>';
   return h;
+}
+/* what to tell staff when the phone gives no location, per phone type */
+function locHelp(why){
+  if(why==='denied')return IS_IOS?L('MySavvy 没有位置权限。iPhone：设定 → 隐私与安全 → 定位服务 → 打开，再按「Safari 网站」→ 选「使用 App 期间」，并打开「精确位置」。然后回来再按一次。','MySavvy has no location permission. iPhone: Settings → Privacy & Security → Location Services → On, then Safari Websites → While Using the App, and turn on Precise Location. Then come back and tap again.')
+    :L('MySavvy 没有位置权限。Android：按网址旁边的 🔒 或 ⋮ → 网站设定 → 位置 → 允许；或手机 设定 → 应用 → Chrome → 权限 → 位置 → 允许。','MySavvy has no location permission. Android: tap the 🔒 next to the address or ⋮ → Site settings → Location → Allow; or phone Settings → Apps → Chrome → Permissions → Location → Allow.');
+  if(why==='off')return IS_IOS?L('手机的定位服务好像没开：设定 → 隐私与安全 → 定位服务 → 打开。','Location Services seem to be off: Settings → Privacy & Security → Location Services → On.')
+    :L('手机的定位（Location / GPS）好像没开。从屏幕上面往下拉，打开「位置 / Location」，再按「再读一次位置」。','Your phone\'s Location / GPS seems to be off. Swipe down from the top of the screen, turn on Location, then tap Try location again.');
+  if(why==='slow')return L('读位置太久了（室内信号弱时会这样）。可以按「再读一次位置」，或走近窗口再试。','Getting your location took too long (this happens indoors). Tap Try location again, or move near a window.');
+  if(why==='none')return L('这个浏览器不能读位置。请用 Chrome 或 Safari 打开 MySavvy。','This browser cannot read location. Open MySavvy in Chrome or Safari.');
+  return L('这次读不到位置。','Could not get your location this time.');
 }
 function keepNote(){const n=document.getElementById('pick-note');if(n&&st.pick)st.pick.note=n.value.trim();}
 async function confirmPunch(){
@@ -725,7 +764,9 @@ async function confirmPunch(){
   const w=WHY.find(x=>x.k===p.reason),why=p.at==='out'?w.zh+(p.note?' · '+p.note:''):'';
   const where=p.at==='out'?L('外出','Out of office'):offName(p.at);
   st.pick=null;
-  await act('punch',{pos:p.pos,choice:{at:p.at,why:why}},function(r){st.attAnyway=false;st.flash={k:'ok',t:(r.kind==='in'?L('已 check in：','Checked in at '):L('已 check out：','Checked out at '))+r.time+' · '+where+L('。','.')};});
+  await act('punch',{pos:p.pos,choice:{at:p.at,why:why},kind:p.kind},function(r){st.attAnyway=false;
+    if(r.dup){st.flash={k:'info',t:L('你今天 '+r.time+' 已经 check in 了（刚才那一次其实已经记录到）。','You already checked in today at '+r.time+' (your earlier tap was saved).')};return;}
+    st.flash={k:'ok',t:(r.kind==='in'?L('已 check in：','Checked in at '):L('已 check out：','Checked out at '))+r.time+' · '+where+L('。','.')};});
 }
 function dayList(uid,y,mo){
   const first=new Date(y,mo,1),last=new Date(y,mo+1,0);let h='<div class="days">',any=false;
@@ -779,7 +820,7 @@ function vAtt(){
 }
 function attCsv(kind){
   const m=st.attM,y=m.getFullYear(),mo=m.getMonth(),list=attScope(st.user).filter(p=>!st.attTeam||p.team===st.attTeam);
-  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',pl=p=>{if(!p)return '';if(p.place==='unk')return 'Location unknown';if(p.place==='out'&&p.picked)return 'Out of office'+(p.note?' ('+p.note+')':'');if(p.place==='out')return 'Outside ('+kmTxt(p.d)+' from '+offName(p.near)+')';const o=OFFICES.find(x=>x.id===p.place);return offName(p.place)+' office'+(o&&p.d!=null&&p.d>o.r?' (GPS '+kmTxt(p.d)+' away)':'');};
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',pl=p=>{if(!p)return '';if(p.place==='unk')return 'Location unknown';if(p.place==='out'&&p.picked)return 'Out of office'+(p.note?' ('+p.note+')':'');if(p.place==='out')return 'Outside ('+kmTxt(p.d)+' from '+offName(p.near)+')';const o=OFFICES.find(x=>x.id===p.place);return offName(p.place)+' office'+(o&&p.d!=null&&p.d>o.r?(p.pos&&p.pos.acc>500&&p.d-p.pos.acc<=o.r?' (rough GPS, ±'+kmTxt(p.pos.acc)+')':' (GPS '+kmTxt(p.d)+' away)'):'');};
   const rows=[];
   if(kind==='sum'){
     rows.push(['Staff','Full name','Team','Days in','Avg check-in','Avg check-out','Days outside office','No check-out','Leave days','No record']);
@@ -802,6 +843,7 @@ function vLogin(){
   '<div class="stack"><h1>My<span>Savvy</span></h1><p class="sub-name">'+L('同事专区 · Savvy Team Space','Savvy Team Space · 同事专区')+'</p></div>';
   if(!API_READY)return h+'<div class="note warn">'+L('MySavvy 还没接上 Google Sheet。请把部署后的网址填进网页里的 API_URL。','MySavvy is not connected to the Google Sheet yet. Put the deployment URL into API_URL in this page.')+'</div></main>';
   if(st.boot)return h+'<p class="hint" style="text-align:center">'+L('载入中…','Loading…')+'</p></main>';
+  if(st.bootFail&&TOKEN)return h+'<div class="note warn" role="alert">'+netErr()+'<br>'+L('你还是登入的，不用再打 PIN。','You are still signed in; no need to enter your PIN.')+'</div><button class="primary" data-act="bootRetry">'+L('再试一次','Try again')+'</button></main>';
   if(st.forgot)return h+vForgot()+'</main>';
   return h+'<form id="loginForm" class="stack" autocomplete="off">'+
   '<div class="field"><label for="in-user">'+L('你的 username','Your username')+'</label><input id="in-user" type="text" autocapitalize="none" autocomplete="username" spellcheck="false"></div>'+
@@ -1065,7 +1107,9 @@ function helpSecs(){
   H.push({c:'ok',i:'clock',t:'Check in / Check out',s:[
     [L('到公司后，在首页的「今天打卡」按 Check in。','When you arrive, tap Check in under Today\'s check-in on Home.')],
     [L('选你在哪间办公室（Klang Sentral 或 Setia Indah）。在外面就选「外出 Out of office」，再选原因（见客户、带团…）。','Choose your office (Klang Sentral or Setia Indah). If you are out, choose Out of office and pick a reason (client visit, tour…).')],
-    [L('手机问可不可以用位置，按「允许」。','When your phone asks to use your location, tap Allow.')],
+    [L('手机问可不可以用位置，按「允许」。iPhone 的主画面 MySavvy 有时候会每天再问一次，这是 iPhone 本身的做法，再按「允许」就好。','When your phone asks to use your location, tap Allow. The iPhone home-screen app sometimes asks again each day; that is how iPhone works, just tap Allow.')],
+    [L('iPhone 位置不准？设定 → 隐私与安全 → 定位服务 → Safari 网站 → 「使用 App 期间」，并打开「精确位置」。Android：打开「位置 / Location」。','Location rough on iPhone? Settings → Privacy & Security → Location Services → Safari Websites → While Using the App, and turn on Precise Location. Android: turn Location on.')],
+    [L('信号不好时按了没反应？等它显示结果再按。就算按了两次，也不会变成 Check out。','Weak signal and nothing happened? Wait for the result, then tap again. Tapping twice will not turn into a check-out.')],
     [L('放工前再按 Check out。','Tap Check out before you leave.')],
     [L('下面的「打卡」可以看自己这个月的记录。','Open the Check-in tab to see your records for the month.')]],
     tip:L('只是记录，不算迟到早退。请假的日子不用打卡。','It is a record only, with no late marks. No need to check in on leave days.')});
@@ -1119,7 +1163,10 @@ function helpSecs(){
 const FAQ=()=>[
   [L('Check in 要选哪一个？','Which place do I choose at check-in?'),L('在哪间办公室就选哪间（Klang Sentral 或 Setia Indah）。见客户、带团、去机场、出去办事就选「外出 Out of office」再选原因；选「其他」要写一句备注。','Choose the office you are in (Klang Sentral or Setia Indah). For a client visit, tour, airport run or errand choose Out of office and pick a reason; for Other, add a short note.')],
   [L('登入时跳出「MySavvy 更新了」是什么？','What is the "MySavvy has been updated" message?'),L('MySavvy 有新功能时，登入会跳出来一次告诉你改了什么。按「知道了」就不会再出现。全部更新记录在这一页最下面的「最近更新」。','When MySavvy gets new features it shows you once after signing in. Tap Got it and it will not show again. Every update is listed under Recent updates at the bottom of this page.')],
-  [L('Check in 时位置读不到？','Location does not work at check-in?'),L('去手机「设定」，让 Safari 或 Chrome 可以用位置，再按一次 Check in。读不到位置也可以打卡，会记录时间和你选的地点。','In your phone Settings, allow Safari or Chrome to use location, then tap Check in again. You can still check in without location; the time and the place you chose are recorded.')],
+  [L('Check in 时位置读不到？','Location does not work at check-in?'),L('MySavvy 会告诉你是「没有权限」「定位没开」还是「读太久」，照着画面上的步骤开就好。iPhone：设定 → 隐私与安全 → 定位服务 → Safari 网站 →「使用 App 期间」+「精确位置」。Android：打开「位置 / Location」，Chrome 的位置权限选「允许」。读不到位置也可以打卡，会记录时间和你选的地点。','MySavvy tells you whether it is no permission, Location off, or too slow; follow the steps on screen. iPhone: Settings → Privacy & Security → Location Services → Safari Websites → While Using the App + Precise Location. Android: turn Location on and allow location for Chrome. You can still check in without location; the time and the place you chose are recorded.')],
+  [L('为什么记录写「GPS 不准」？','Why does a record say Rough GPS?'),L('手机自己说位置误差很大（通常是 iPhone 关了「精确位置」，或在室内）。这种情况不会标 ⚠。打开「精确位置」就会准。','The phone itself said its location could be far off (usually Precise Location is off on iPhone, or you were indoors). These are not marked ⚠. Turn on Precise Location to fix it.')],
+  [L('从 WhatsApp 点链接打开 MySavvy，有一条黄色提示？','A yellow note when I open MySavvy from a WhatsApp link?'),L('从 WhatsApp、Facebook、WeChat 里面打开，是那个 app 自己的小浏览器：要另外登入，不能加到主画面，也不能开通知。请按提示「用 Chrome 打开」或「在 Safari 打开」。最好是用主画面的 MySavvy icon。','Opening from WhatsApp, Facebook or WeChat uses that app\'s own small browser: you must sign in again, and you cannot add to the home screen or turn on notifications. Use Open in Chrome / Open in Safari, or better, the MySavvy icon on your home screen.')],
+  [L('网络慢时一直在转？','It keeps loading on a slow connection?'),L('MySavvy 最多等 40 秒，就会叫你再按一次，你的登入不会不见。Check in 按两次也不会变成 Check out。','MySavvy waits at most 40 seconds, then asks you to tap again. You stay signed in. Tapping Check in twice will not turn into a check-out.')],
   [L('收不到通知？','Not getting notifications?'),L('① iPhone 一定要从主画面的 MySavvy icon 打开，在 Safari 里开不到。② 去手机「设定」→ 通知，确定 MySavvy（或 Chrome）是允许的。③ 打开「？使用说明」→「开启手机通知」再按一次。换手机或清除浏览器资料后要重新开。','1. On iPhone, open MySavvy from the home-screen icon; it does not work inside Safari. 2. In phone Settings → Notifications, make sure MySavvy (or Chrome) is allowed. 3. Open Help → Turn on phone notifications and tap Turn on again. After a new phone or clearing browser data, turn it on again.')],
   [L('Huawei 手机的 icon 是灰色「G」？收不到通知？','Huawei phone shows a grey "G" icon, or no notifications?'),L('没有 Google 服务的 Huawei / Honor 手机，Chrome 只能做快捷方式，也收不到通知。请删掉那个 icon，改用「华为浏览器」打开 MySavvy →「添加到桌面」，就有红色 logo。通知方面照旧用 email 和 WhatsApp。','Huawei / Honor phones without Google services can only make a Chrome shortcut and cannot get notifications. Delete that icon, open MySavvy in Huawei Browser → Add to home screen for the red logo. You still get email and WhatsApp alerts.')],
   [L('下面的菜单跑到画面中间？','The bottom menu is in the middle of the screen?'),L('iPhone 打字后偶尔会这样，现在已经自动修正。如果还看到，往上或往下滑一下，或关掉 MySavvy 再打开。','This can happen on iPhone after typing; MySavvy now fixes it automatically. If you still see it, scroll a little, or close and reopen MySavvy.')],
@@ -1151,6 +1198,11 @@ const TOUR=()=>[
 /* ---------- 新功能 alert: shown once per person after an update ----------
    EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
+  {v:'2026-12-12',items:[
+    ['home',L('Android 可以真正安装 MySavvy','Android: install MySavvy as a real app'),L('Chrome ⋮ →「安装应用」，会有红色 MySavvy icon，打开时全屏，没有网址栏。之前加的是普通快捷方式（灰色字母 icon）的话，请删掉再加一次。','Chrome ⋮ → Install app gives the red MySavvy icon and opens full screen. If you added a plain shortcut before (a grey letter icon), delete it and add it again.')],
+    ['clock',L('信号不好也不怕','Weak signal is OK now'),L('网络慢时最多等 40 秒就会叫你再按一次，不会再把你登出。Check in 按两次也不会变成 Check out。','On a slow connection MySavvy waits at most 40 seconds and asks you to tap again; it no longer signs you out. Tapping Check in twice will not turn into a check-out.')],
+    ['clock',L('位置读不到会教你怎么开','Clear help when location fails'),L('会告诉你是没有权限、定位没开还是读太久，iPhone 和 Android 各有步骤。GPS 不准时记录写「GPS 不准」，不会标 ⚠。','It tells you if it is no permission, Location off or too slow, with steps for iPhone and Android. Rough GPS is shown as Rough GPS, not ⚠.')],
+    ['list',L('从 WhatsApp / Facebook / WeChat 打开会提醒你','Reminder when opened inside WhatsApp / Facebook / WeChat'),L('会提示你用 Chrome 或 Safari 打开，才可以加到主画面和开通知。','You are asked to open it in Chrome or Safari so you can add it to your home screen and turn on notifications.')]]},
   {v:'2026-12-09.3',items:[
     ['key',L('忘记 PIN 可以自己重设 🔑','Reset your own PIN 🔑'),L('登入页按「忘记 PIN？」，验证码发到你的 email，自己设新 PIN，不用再找人。','Tap Forgot your PIN? on the sign-in page. We email you a code and you set a new PIN yourself.')],
     ['people',L('请先确认电话和 email','Please confirm your phone and email'),L('登入后会请你填手机号码和自己的 email，输入 email 收到的验证码就好。只做一次。','After signing in you will be asked for your mobile number and your own email, confirmed with a code we email you. You only do this once.')]]},
@@ -1208,7 +1260,7 @@ addEventListener('resize',()=>{if(tourStep>=0)placeTour();});
 addEventListener('scroll',()=>{if(tourStep>=0)placeTour();},{passive:true});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&tourStep>=0)endTour();});
 function render(){
-  app.innerHTML=(st.user?shell():vLogin())+newsHTML()+(st.busy&&st.user?'<div class="busy" role="status"><span>'+L('储存中…','Saving…')+'</span></div>':'');
+  app.innerHTML=inAppBar()+(st.user?shell():vLogin())+newsHTML()+(st.busy&&st.user?'<div class="busy" role="status"><span>'+L('储存中…','Saving…')+'</span></div>':'');
   if(!st.user&&tourStep>=0){tourStep=-1;if(tourEl){tourEl.remove();tourEl=null;}}
   requestAnimationFrame(maybeTour);
   pinNav();
@@ -1225,11 +1277,15 @@ function signedOut(msg){saveToken(null);st.user=null;st.prof=null;st.newsDone=fa
 async function reloadData(){
   const d=await api('data');
   if(d.err==='must_change_pin'){if(!st.user){st.user={u:'',nick:'',inLeave:true,ap:[]};}st.tab='newpin';return 'must';}
-  if(!d.ok){signedOut(d.err==='not_signed_in'?'':L('出错了，请再登入一次。','Something went wrong. Please sign in again.'));return 'out';}
+  if(!d.ok){
+    if(d.err==='not_signed_in'){signedOut('');return 'out';}
+    throw new Error(d.err||'server');   // busy / temporary Sheet error: keep the person signed in, the caller shows "try again"
+  }
   loadData(d);return 'ok';
 }
 const ERR={
   wrong:()=>L('Username 或 PIN 不对，请再试一次。','That username or PIN is not right. Try again.'),
+  server:()=>L('MySavvy 现在比较忙（很多人同时在用），请等几秒再按一次。','MySavvy is busy right now (many people at once). Wait a few seconds and tap again.'),
   locked:()=>L('输错太多次，请等 10 分钟再试，或找 super admin 重设 PIN。','Too many wrong tries. Wait 10 minutes, or ask a super admin to reset your PIN.'),
   pin_format:()=>L('PIN 要 4 到 6 位数字。','Your PIN must be 4 to 6 digits.'),
   bad_phone:()=>L('手机号码不对，请检查一下（例如 012-345 6789）。','That mobile number does not look right (e.g. 012-345 6789).'),
@@ -1262,9 +1318,9 @@ async function act(action,body,onOk){
     if(r.err==='not_signed_in'){signedOut(L('请再登入一次。','Please sign in again.'));return null;}
     if(!r.ok){st.busy=false;st.flash={k:'bad',t:errText(r)};render();window.scrollTo(0,0);return r;}
     if(onOk)onOk(r);
-    if(r.data)loadData(r.data);else await reloadData();
+    if(r.data)loadData(r.data);else{try{await reloadData();}catch(e){}}
     st.busy=false;render();return r;
-  }catch(e){st.busy=false;st.flash={k:'bad',t:L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.')};render();return null;}
+  }catch(e){st.busy=false;st.flash={k:'bad',t:netErr()};render();return null;}
 }
 function fileToB64(file){
   return new Promise(function(res,rej){
@@ -1282,7 +1338,7 @@ async function forgotSend(){
   try{const r=await api('forgotCode',{u:f.u});st.busy=false;
     if(!r.ok){f.err=errText(r);f.step=1;render();return;}
     f.to=r.to;f.step=2;render();
-  }catch(e){st.busy=false;f.err=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
+  }catch(e){st.busy=false;f.err=netErr();render();}
 }
 async function profSend(){
   const p=st.prof;st.busy=true;p.err='';render();
@@ -1290,7 +1346,7 @@ async function profSend(){
     if(r.err==='not_signed_in'){signedOut(L('请再登入一次。','Please sign in again.'));return;}
     if(!r.ok){p.err=errText(r);p.step=1;render();return;}
     p.to=r.to;p.step=2;render();
-  }catch(e){st.busy=false;p.err=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
+  }catch(e){st.busy=false;p.err=netErr();render();}
 }
 /* ---------- events ---------- */
 document.addEventListener('submit',async function(e){
@@ -1307,7 +1363,7 @@ document.addEventListener('submit',async function(e){
       let how;if(r.data){loadData(r.data);how='ok';}else how=await reloadData();st.busy=false;
       if(how==='out')return;
       afterSignIn(how==='must');
-    }catch(err){st.busy=false;st.loginErr=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
+    }catch(err){st.busy=false;st.loginErr=netErr();render();}
   }
   if(e.target.id==='forgotForm'){
     const u=document.getElementById('fg-u').value.trim().toLowerCase();
@@ -1328,7 +1384,7 @@ document.addEventListener('submit',async function(e){
       let how;if(r.data){loadData(r.data);how='ok';}else how=await reloadData();st.busy=false;
       if(how==='out')return;
       afterSignIn(how==='must');st.flash={k:'ok',t:L('新 PIN 已经储存，下次用它登入。','Your new PIN is saved. Use it next time you sign in.')};render();
-    }catch(err){st.busy=false;f.err=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
+    }catch(err){st.busy=false;f.err=netErr();render();}
   }
   if(e.target.id==='profForm'){
     const p=st.prof,ph=document.getElementById('pf-ph1').value.trim(),ph2=document.getElementById('pf-ph2').value.trim(),em=document.getElementById('pf-em').value.trim().toLowerCase();
@@ -1349,7 +1405,7 @@ document.addEventListener('submit',async function(e){
       if(!r.ok){st.busy=false;p.err=errText(r);if(r.err==='code_expired')p.step=1;render();return;}
       if(r.data)loadData(r.data);else await reloadData();st.busy=false;
       afterSignIn(false);st.flash={k:'ok',t:L('资料已确认 ✓ 以后忘记 PIN 可以在登入页按「忘记 PIN？」自己重设。','Details confirmed ✓ If you forget your PIN, tap Forgot your PIN? on the sign-in page.')};render();
-    }catch(err){st.busy=false;p.err=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
+    }catch(err){st.busy=false;p.err=netErr();render();}
   }
   if(e.target.id==='pinForm'){
     const a=document.getElementById('np1').value.trim(),b2=document.getElementById('np2').value.trim(),er=document.getElementById('pinErr');
@@ -1416,6 +1472,10 @@ document.addEventListener('click',function(e){
   else if(a==='resetPin'){const who=byU[b.dataset.u];if(!who)return;st.pinMsg='';act('resetPin',{u:who.u},function(r){st.pinMsg=L(who.nick+' 的临时 PIN 是 '+r.pin+'，请私下告诉他。他登入后要换成自己的 PIN。',who.nick+"'s temporary PIN is "+r.pin+'. Tell them privately. They choose their own PIN after signing in.');});}
   else if(a==='install'&&INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;render();});}
   else if(a==='pushOn'){pushOn();}
+  else if(a==='bootRetry'){st.bootFail=false;st.boot=true;render();reloadData().then(function(how){st.boot=false;if(how==='out'){render();return;}afterSignIn(how==='must');}).catch(function(){st.boot=false;st.bootFail=true;render();});}
+  else if(a==='inappOk'){LS('mysavvy-inapp-ok',iso(TODAY));render();}
+  else if(a==='inappCopy'){const url=location.origin+location.pathname,done=function(){st.flash={k:'ok',t:L('链接已复制。打开 '+(IS_IOS?'Safari':'Chrome')+'，在网址栏贴上。','Link copied. Open '+(IS_IOS?'Safari':'Chrome')+' and paste it in the address bar.')};st.loginErr=st.user?'':L('链接已复制：','Link copied: ')+url;render();};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,function(){window.prompt(L('复制这个链接：','Copy this link:'),url);});else window.prompt(L('复制这个链接：','Copy this link:'),url);}
   else if(a==='pushLater'){if(st.user)LS('mysavvy-pushlater-'+st.user.u,iso(addDays(TODAY,7)));render();}
   else if(a==='newsOk'){newsSeen();render();}
   else if(a==='newsHelp'){newsSeen();st.flash=null;st.done=null;go('help');}
@@ -1450,8 +1510,11 @@ document.addEventListener('change',function(e){
 render();
 (async function boot(){
   if(!API_READY||!TOKEN){st.boot=false;render();return;}
-  try{const how=await reloadData();st.boot=false;if(how==='out'){render();return;}afterSignIn(how==='must');}
-  catch(e){st.boot=false;st.loginErr=L('连不上 MySavvy，请检查网络再试。','Cannot reach MySavvy. Check your internet and try again.');render();}
+  for(let i=0;i<3;i++){
+    try{const how=await reloadData();st.boot=false;if(how==='out'){render();return;}afterSignIn(how==='must');return;}
+    catch(e){if(i<2)await new Promise(function(r){setTimeout(r,i?5000:2000);});}
+  }
+  st.boot=false;st.bootFail=true;render();
 })();
 /* Staff often keep MySavvy open for days (no sign-out, app left in the background).
    When they come back to it, check if a newer version was uploaded and reload so they get it
