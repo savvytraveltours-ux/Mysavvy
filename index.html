@@ -1144,108 +1144,58 @@ const app=document.getElementById('app');
 /* ---------- 使用说明 (in-app user guide) + first-login tour ---------- */
 P.key='<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>';P.plane='<path d="M2 16l20-8-6 13-3-6z"/><path d="M13 15l3-3"/>';P.back='<path d="M15 18l-6-6 6-6"/>';P.help='<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>';
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}};
+/* Keep this short: only what a new person needs. Every step one line. */
 function helpSecs(){
-  const u=st.user,staff=!!u.inLeave,boss=staff&&reportsOf(u.u).length>0,hr=!!u.sup||!u.inLeave;
+  const u=st.user,staff=!!u.inLeave,boss=staff&&reportsOf(u.u).length>0,hr=!!u.sup||!u.inLeave,ps=pushState();
   const H=[];
-  H.push({c:'annual',i:'key',t:L('第一次登入 + 换 PIN','First sign-in and your PIN'),s:[
-    [L('打开公司给的 MySavvy 链接。手机可以按「分享 → 加到主画面」，以后像 app 一样打开。','Open the MySavvy link. On your phone, use Share → Add to Home Screen to open it like an app.')],
-    [L('输入你的 username（平时的叫法，全部小写）和 HR 给你的 PIN。','Enter your username (the name we call you, all lowercase) and the PIN HR gave you.')],
-    [L('第一次登入会叫你换一个 4 到 6 位、只有你自己知道的新 PIN。','The first time, you set a new 4 to 6 digit PIN that only you know.')],
-    [L('接着填你的手机号码（打两次）和自己的 email，输入 email 收到的 6 位数验证码确认。只做一次。','Next, enter your mobile number (twice) and your own email, then type the 6-digit code we email you. You only do this once.')],
-    [L('忘记 PIN？登入页按「忘记 PIN？」→ 输入 username → 输入 email 收到的验证码，自己设新 PIN。','Forgot your PIN? On the sign-in page tap Forgot your PIN? → enter your username → type the code from your email and set a new PIN.')],
-    [L('收不到 email？看看 spam。还是不行就找 Baba、Hui Min 或 Nicholas 帮你重设。','No email? Check spam. Still stuck? Ask Baba, Hui Min or Nicholas to reset it.')]],
+  H.push({i:'key',t:L('登入 + PIN','Sign in and your PIN'),s:[
+    [L('输入 username（全部小写）和 HR 给你的 PIN。','Enter your username (lowercase) and the PIN HR gave you.')],
+    [L('第一次登入：换一个只有你知道的新 PIN，再确认手机号码和 email。','First time: set your own new PIN, then confirm your phone and email.')],
+    [L('忘记 PIN？登入页按「忘记 PIN？」，用 email 收到的验证码自己重设。','Forgot it? Tap Forgot your PIN? and use the code we email you.')]],
     tip:L('PIN 不要告诉别人。','Keep your PIN to yourself.')});
-  H.push({c:'tour',i:'home',t:L('把 MySavvy 放到手机主画面（像 app 一样）','Put MySavvy on your phone like an app'),s:
-    (IS_APP?[[L('你现在已经是用 app 打开了 👍','You are already using the app 👍')]]:
-    /iPhone|iPad|iPod/.test(navigator.userAgent)?[
-    [L('用 Safari 打开 MySavvy 网址。','Open the MySavvy link in Safari.')],
-    [L('按下面的「分享」按钮（方框加向上箭头）。','Tap the Share button (a box with an arrow pointing up).')],
-    [L('往下滑，按「加入主画面 / Add to Home Screen」，再按「加入」。','Scroll down, tap Add to Home Screen, then Add.')],
-    [L('主画面会有红色 Savvy 的 MySavvy icon，以后按它就打开。','A red Savvy MySavvy icon appears on your home screen. Tap it to open.')]]:[
-    ...(/HUAWEI|HONOR|HarmonyOS|HMSCore/i.test(navigator.userAgent)?[[L('Huawei / Honor 手机：用「华为浏览器 / Huawei Browser」打开 MySavvy 网址，按下面的 ⋮ 或「≡」→「添加到桌面 / Add to home screen」，就会是红色 MySavvy logo。','Huawei / Honor phones: open the MySavvy link in Huawei Browser, tap ⋮ or ≡ → Add to home screen to get the red MySavvy logo.')]]:[]),
-    [L('用 Chrome 打开 MySavvy 网址。','Open the MySavvy link in Chrome.')],
-    [L('按右上角 ⋮，再按「安装应用 / Install app」或「加到主画面」。','Tap ⋮ at the top right, then Install app or Add to Home screen.')],
-    [L('主画面会有红色 Savvy 的 MySavvy icon，以后按它就打开。','A red Savvy MySavvy icon appears on your home screen. Tap it to open.')]]),
-    tip:L('只要做一次。登入会记住，更新也会自动拿到。iPhone 一定要用 Safari 加。','Do it once. You stay signed in and updates come automatically. On iPhone it must be added from Safari.')});
-  {const ps=pushState();
-  H.push({c:'emg',i:'bell',t:L('开启手机通知 🔔','Turn on phone notifications 🔔'),s:[
-    [L('会通知你：主管 → 有人申请请假 / MC；同事 → 你的假批准了或没批准；晚上 7pm 左右 → 今天 Check in 了但还没 Check out。','You get alerts for: managers → someone applied for leave or MC; everyone → your leave was approved or not; around 7pm → you checked in today but have not checked out.')],
-    IS_IOS?[L('iPhone：先照上面的步骤把 MySavvy 加到主画面，然后从主画面的 icon 打开（iOS 16.4 以上）。','iPhone: first add MySavvy to your home screen (steps above), then open it from that icon (iOS 16.4 or later).')]:[L('Android：用 Chrome 或主画面的 MySavvy app 都可以。','Android: works in Chrome or in the MySavvy app on your home screen.')],
-    [L('首页按「🔔 开启通知」，手机问的时候按「允许 / Allow」。','On Home tap 🔔 Turn on, then tap Allow when your phone asks.')],
-    [L('马上会收到一个测试通知，就代表开好了。每一部手机要开一次。','You get a test notification straight away. Do this once on each phone.')]],
-    tip:ps==='on'?L('这部手机的通知已经开了 ✅','Notifications are on for this phone ✅'):ps==='denied'?L('你之前按了「不允许」。去手机「设定」→ 通知，让 MySavvy / Chrome / Safari 可以通知，再回来按开启。','You blocked notifications before. Go to phone Settings → Notifications, allow MySavvy / Chrome / Safari, then come back and tap Turn on.'):L('Email 和 WhatsApp 照旧，通知是多一个提醒。','Email and WhatsApp still work as before; notifications are an extra reminder.'),
-    btn:ps==='off'});}
+  H.push({i:'home',t:L('放到手机 + 开通知','Put it on your phone + notifications'),s:
+    (IS_APP?[[L('你已经是用 app 打开了 👍','You are already using the app 👍')]]:
+    IS_IOS?[[L('iPhone：用 Safari 打开 → 按「分享」→「加入主画面」。','iPhone: open in Safari → Share → Add to Home Screen.')]]:
+    /HUAWEI|HONOR|HarmonyOS|HMSCore/i.test(navigator.userAgent)?[[L('Huawei：用「华为浏览器」打开 → ⋮ →「添加到桌面」。','Huawei: open in Huawei Browser → ⋮ → Add to home screen.')]]:
+    [[L('Android：用 Chrome 打开 → 右上角 ⋮ →「安装应用」。','Android: open in Chrome → ⋮ → Install app.')]]).concat([
+    [L('以后按主画面的红色 MySavvy icon 打开。','From now on, open it from the red MySavvy icon.')],
+    [L('首页按「🔔 开启通知」→「允许」。请假结果、忘记 Check out 都会通知你。','On Home tap 🔔 Turn on → Allow. You will be told about leave decisions and a forgotten check-out.')]]),
+    tip:ps==='on'?L('这部手机的通知已经开了 ✅','Notifications are on for this phone ✅'):ps==='denied'?L('之前按了「不允许」：去手机设定 → 通知，允许 MySavvy，再回来开启。','You blocked them before: allow MySavvy in phone Settings → Notifications, then come back.'):'',
+    btn:ps==='off'});
   if(staff){
-  H.push({c:'ok',i:'clock',t:'Check in / Check out',s:[
-    [L('到公司后，在首页的「今天打卡」按 Check in。','When you arrive, tap Check in under Today\'s check-in on Home.')],
-    [L('选你在哪间办公室（Klang Sentral 或 Setia Indah）。在外面就选「外出 Out of office」，再选原因（见客户、带团…）。','Choose your office (Klang Sentral or Setia Indah). If you are out, choose Out of office and pick a reason (client visit, tour…).')],
-    [L('手机问可不可以用位置，按「允许」。iPhone 的主画面 MySavvy 有时候会每天再问一次，这是 iPhone 本身的做法，再按「允许」就好。','When your phone asks to use your location, tap Allow. The iPhone home-screen app sometimes asks again each day; that is how iPhone works, just tap Allow.')],
-    [L('iPhone 位置不准？设定 → 隐私与安全 → 定位服务 → Safari 网站 → 「使用 App 期间」，并打开「精确位置」。Android：打开「位置 / Location」。','Location rough on iPhone? Settings → Privacy & Security → Location Services → Safari Websites → While Using the App, and turn on Precise Location. Android: turn Location on.')],
-    [L('信号不好时按了没反应？等它显示结果再按。就算按了两次，也不会变成 Check out。','Weak signal and nothing happened? Wait for the result, then tap again. Tapping twice will not turn into a check-out.')],
-    [L('放工前再按 Check out。','Tap Check out before you leave.')],
-    [L('下面的「打卡」可以看自己这个月的记录。','Open the Check-in tab to see your records for the month.')]],
-    tip:L('只是记录，不算迟到早退。请假的日子不用打卡。','It is a record only, with no late marks. No need to check in on leave days.')});
-  H.push({c:'annual',i:'plus',t:L('申请 Annual / 半天 / Emergency','Annual, half-day and emergency leave'),s:[
-    [L('首页按「我想放假」，临时有事就按「临时有急事」。','On Home tap I want time off, or Something urgent came up.')],
-    [L('选日期。只放半天就选「只请上午」或「只请下午」（算 0.5 天）。','Pick the dates. For half a day choose Morning only or Afternoon only (counts as 0.5).')],
-    [L('写原因，按「送出申请」。主管会收到 email，你也可以按 WhatsApp 按钮通知他。','Add a reason and tap Send. Your approver gets an email, and you can also tap the WhatsApp button.')],
-    [L('Annual leave 要提前 '+NOTICE+' 天申请。Emergency 不用提前，但会扣 Annual leave。','Annual leave needs '+NOTICE+' days notice. Emergency leave needs none but uses annual leave.')],
-    [L('申请明年的假，会用明年的天数。跨年的假（例如 28/12 到 4/1）会分开算进两年。','Leave next year uses next year\'s days. Leave over New Year (e.g. 28 Dec to 4 Jan) is split between the two years.')]],
-    tip:L('周末和公司公共假期不会扣假。首页红色卡片看得到你还剩几天。','Weekends and company holidays are not counted. The red card on Home shows what you have left.')});
-  H.push({c:'med',i:'cross',t:L('MC / Hospitalisation 病假','Sick leave (MC) and hospitalisation'),s:[
-    [L('首页按「我生病了」。','On Home tap I am sick.')],
-    [L('选日期，按「上传 MC 照片」，可以直接用手机拍。','Pick the dates and tap Upload MC photo. You can take the photo with your phone.')],
-    [L('住院的话，在「请什么假？」选 Hospitalisation，上传住院证明。','If you were admitted, choose Hospitalisation and upload the hospital letter.')],
-    [L('MC 不扣 Annual leave。首页看得到今年 MC 用了几天。','MC does not use annual leave. Home shows your MC days used this year.')]]});
-  H.push({c:'tour',i:'plane',t:L('带团 + Replacement leave','Leading a tour and replacement leave'),s:[
-    [L('首页按「我要带团」，填团名／目的地和日期，按「记录带团」。','On Home tap I am leading a tour, fill in the tour and dates, then tap Save tour.')],
-    [L('带团不用批准，团队日历上看得到。','No approval needed. It shows on the team calendar.')],
-    [L('周末或公共假期带团的日子，会自动变成 Replacement leave。','Tour days on weekends or public holidays turn into replacement leave.')],
-    [L('Replacement leave 要在 3 个月内用，提前 '+REPL_NOTICE+' 天申请：首页按「用 replacement leave」。','Use replacement leave within 3 months, applying '+REPL_NOTICE+' days ahead: tap Use replacement leave on Home.')]]});
-  H.push({c:'emg',i:'list',t:L('改日期 / 取消申请','Change or cancel a request'),s:[
-    [L('首页往下拉到「我的申请」。','Scroll down to My requests on Home.')],
-    [L('还在等批准：可以直接「改日期」或「取消」。改好会重新送给主管。','Still waiting: tap Change dates or Cancel. A change goes back to your approver.')],
-    [L('已经批准：按「申请取消（要主管同意）」，主管同意后天数会退回来。','Already approved: tap Ask to cancel. Once your approver agrees, the days come back.')]]});
-  H.push({c:'annual',i:'cal',t:L('看团队日历','Team calendar'),s:[
-    [L('按下面的「日历」。','Tap Calendar at the bottom.')],
-    [L('看得到自己团队和主管哪一天放假、带团，还有公共假期。','See when your team and approver are on leave or on tour, plus public holidays.')]]});
+  H.push({i:'clock',t:'Check in / Check out',s:[
+    [L('到了按首页的 Check in，选办公室；在外面就选「外出」和原因。','When you arrive, tap Check in on Home and choose your office, or Out of office with a reason.')],
+    [L('手机问位置时，按「允许」。','Tap Allow when your phone asks for your location.')],
+    [L('放工前按 Check out。','Tap Check out before you leave.')]],
+    tip:L('只是记录，不算迟到早退。请假的日子不用打卡。','A record only, no late marks. No check-in on leave days.')});
+  H.push({i:'plus',t:L('请假','Apply for leave'),s:[
+    [L('首页按对应的格子：我想放假 / 我生病了 / 临时有急事 / 我要带团。','On Home tap the box that fits: time off, sick, urgent, or a tour.')],
+    [L('选日期（可以只请半天），生病要拍 MC 照片上传。','Pick the dates (half days are fine). For sick leave, upload a photo of your MC.')],
+    [L('按「送出申请」，主管会收到 email。','Tap Send. Your approver gets an email.')]],
+    tip:L('Annual leave 要提前 '+NOTICE+' 天申请。周末和公共假期不扣。','Annual leave needs '+NOTICE+' days notice. Weekends and holidays are not counted.')});
+  H.push({i:'list',t:L('看结果 / 改 / 取消','Check, change or cancel'),s:[
+    [L('批准或不批准，你会收到通知和 email。','You get a notification and an email when it is decided.')],
+    [L('首页「我的申请」看全部。还没批可以改日期或取消。','See everything under My requests on Home. Before approval you can change or cancel.')],
+    [L('已经批准要取消：按「申请取消」，主管同意后天数会退回。','Already approved: tap Ask to cancel; the days come back once your approver agrees.')]]});
   }
   if(boss){
-  H.push({boss:1,c:'ok',i:'tick',t:L('批假（主管）','Approving leave (managers)'),s:[
-    [L('有人申请时，你会收到 email，首页也会出现黄色提醒，下面多一个「批准」。','When someone applies you get an email, a yellow note appears on Home, and there is an Approve tab.')],
-    [L('打开申请，看日期、原因和 MC 照片，同一段日期还有谁请假也会显示。','Open the request to see dates, reason, MC photo and who else is off then.')],
-    [L('按「批准」，或「不批准」并写原因。同事会收到 email。','Tap Approve, or Reject with a reason. They get an email.')],
-    [L('同事要取消已批准的假，也在这里按「同意取消」或「不同意取消」。','Requests to cancel approved leave come here too: Agree or Do not agree.')]]});
-  H.push({boss:1,c:'med',i:'clock',t:L('团队打卡 + 月报表（主管）','Team check-ins and monthly report (managers)'),s:[
-    [L('按「打卡」，下面是「我团队的打卡」：今天谁到了、谁在外面、谁请假。','In the Check-in tab, My team\'s check-ins shows who is in, outside or on leave today.')],
-    [L('每天的记录会写同事选的地点；外出会写原因。如果选了办公室但 GPS 离很远，会标 ⚠，只是记录。','Each day shows the place they chose, and the reason when they were out. ⚠ means GPS was far from the office they chose; it is only a record.')],
-    [L('点同事名字看他整个月的记录，点地点可以在 Google Maps 打开。','Tap a name for their month; tap a place to open it in Google Maps.')],
-    [L('左右箭头换月份，按「⬇ 下载本月总表（Excel）」拿月报表。','Use the arrows to change month, then tap Monthly summary (Excel) to download the report.')]],
-    tip:L('只是记录，不算迟到早退。','Records only, no late marks.')});
+  H.push({boss:1,i:'tick',t:L('批假（主管）','Approving leave (managers)'),s:[
+    [L('有人申请，你会收到通知，下面多一个「批准」。','When someone applies you get a notice and an Approve tab appears.')],
+    [L('看日期、原因和 MC，按「批准」或「不批准」。','Check the dates, reason and MC, then tap Approve or Reject.')],
+    [L('团队打卡在「打卡」页，可以下载每月 Excel。','Team check-ins are in the Check-in tab, with a monthly Excel.')]]});
   }
   if(hr){
-  H.push({boss:1,c:'annual',i:'people',t:L('HR / 管理','HR and admin'),s:[
-    [st.user.inLeave?L('按右上角「HR」进入管理画面，按「← 我的」回到自己的首页。','Tap HR at the top to open the admin view; tap ← Mine to go back.'):L('你一登入就是管理画面。','You open straight into the admin view.')],
-    [L('「总览」看今天谁放假、等批准的申请和最近的动态。','Overview shows who is off today, pending requests and recent activity.')],
-    [L('「记录」看全部申请和 MC 照片，「打卡」看全公司报表和下载每月 Excel。','Records has every request and MC photo; Check-ins has the company report and monthly Excel.')],
-    [L('「同事」找同事看余额，同事忘记 PIN 就按「重设 PIN」（Baba、Hui Min、Nicholas）。','Staff shows balances; tap Reset PIN when someone forgets theirs (Baba, Hui Min, Nicholas).')],
-    [L('加新同事、改假期天数、标记离职：在 Google Sheet 的「同事」分页改。','Add staff, change leave days or mark someone as left in the Google Sheet 同事 tab.')]]});
+  H.push({boss:1,i:'people',t:L('HR / 管理','HR and admin'),s:[
+    [st.user.inLeave?L('按右上角「HR」进入管理画面。','Tap HR at the top for the admin view.'):L('你一登入就是管理画面。','You open straight into the admin view.')],
+    [L('「同事」看余额、重设 PIN；「记录」和「打卡」看全公司。','Staff: balances and PIN reset. Records and Check-ins: the whole company.')],
+    [L('加同事、改假期天数、标记离职：在 Google Sheet「同事」分页。','Add staff, change leave days or mark leavers in the Google Sheet 同事 tab.')]]});
   }
   return H;
 }
 const FAQ=()=>[
-  [L('Check in 要选哪一个？','Which place do I choose at check-in?'),L('在哪间办公室就选哪间（Klang Sentral 或 Setia Indah）。见客户、带团、去机场、出去办事就选「外出 Out of office」再选原因；选「其他」要写一句备注。','Choose the office you are in (Klang Sentral or Setia Indah). For a client visit, tour, airport run or errand choose Out of office and pick a reason; for Other, add a short note.')],
-  [L('登入时跳出「MySavvy 更新了」是什么？','What is the "MySavvy has been updated" message?'),L('MySavvy 有新功能时，登入会跳出来一次告诉你改了什么。按「知道了」就不会再出现。全部更新记录在这一页最下面的「最近更新」。','When MySavvy gets new features it shows you once after signing in. Tap Got it and it will not show again. Every update is listed under Recent updates at the bottom of this page.')],
-  [L('Check in 时位置读不到？','Location does not work at check-in?'),L('MySavvy 会告诉你是「没有权限」「定位没开」还是「读太久」，照着画面上的步骤开就好。iPhone：设定 → 隐私与安全 → 定位服务 → Safari 网站 →「使用 App 期间」+「精确位置」。Android：打开「位置 / Location」，Chrome 的位置权限选「允许」。读不到位置也可以打卡，会记录时间和你选的地点。','MySavvy tells you whether it is no permission, Location off, or too slow; follow the steps on screen. iPhone: Settings → Privacy & Security → Location Services → Safari Websites → While Using the App + Precise Location. Android: turn Location on and allow location for Chrome. You can still check in without location; the time and the place you chose are recorded.')],
-  [L('为什么记录写「GPS 不准」？','Why does a record say Rough GPS?'),L('手机自己说位置误差很大（通常是 iPhone 关了「精确位置」，或在室内）。这种情况不会标 ⚠。打开「精确位置」就会准。','The phone itself said its location could be far off (usually Precise Location is off on iPhone, or you were indoors). These are not marked ⚠. Turn on Precise Location to fix it.')],
-  [L('从 WhatsApp 点链接打开 MySavvy，有一条黄色提示？','A yellow note when I open MySavvy from a WhatsApp link?'),L('从 WhatsApp、Facebook、WeChat 里面打开，是那个 app 自己的小浏览器：要另外登入，不能加到主画面，也不能开通知。请按提示「用 Chrome 打开」或「在 Safari 打开」。最好是用主画面的 MySavvy icon。','Opening from WhatsApp, Facebook or WeChat uses that app\'s own small browser: you must sign in again, and you cannot add to the home screen or turn on notifications. Use Open in Chrome / Open in Safari, or better, the MySavvy icon on your home screen.')],
-  [L('网络慢时一直在转？','It keeps loading on a slow connection?'),L('MySavvy 最多等 40 秒，就会叫你再按一次，你的登入不会不见。Check in 按两次也不会变成 Check out。','MySavvy waits at most 40 seconds, then asks you to tap again. You stay signed in. Tapping Check in twice will not turn into a check-out.')],
-  [L('收不到通知？','Not getting notifications?'),L('① iPhone 一定要从主画面的 MySavvy icon 打开，在 Safari 里开不到。② 去手机「设定」→ 通知，确定 MySavvy（或 Chrome）是允许的。③ 打开「？使用说明」→「开启手机通知」再按一次。换手机或清除浏览器资料后要重新开。','1. On iPhone, open MySavvy from the home-screen icon; it does not work inside Safari. 2. In phone Settings → Notifications, make sure MySavvy (or Chrome) is allowed. 3. Open Help → Turn on phone notifications and tap Turn on again. After a new phone or clearing browser data, turn it on again.')],
-  [L('Huawei 手机的 icon 是灰色「G」？收不到通知？','Huawei phone shows a grey "G" icon, or no notifications?'),L('没有 Google 服务的 Huawei / Honor 手机，Chrome 只能做快捷方式，也收不到通知。请删掉那个 icon，改用「华为浏览器」打开 MySavvy →「添加到桌面」，就有红色 logo。通知方面照旧用 email 和 WhatsApp。','Huawei / Honor phones without Google services can only make a Chrome shortcut and cannot get notifications. Delete that icon, open MySavvy in Huawei Browser → Add to home screen for the red logo. You still get email and WhatsApp alerts.')],
-  [L('下面的菜单跑到画面中间？','The bottom menu is in the middle of the screen?'),L('iPhone 打字后偶尔会这样，现在已经自动修正。如果还看到，往上或往下滑一下，或关掉 MySavvy 再打开。','This can happen on iPhone after typing; MySavvy now fixes it automatically. If you still see it, scroll a little, or close and reopen MySavvy.')],
-  [L('要换手机号码或 email？','Need to change your mobile number or email?'),L('请告诉 HR，在 Sheet 同事 tab 改。','Tell HR; they change it in the staff sheet.')],
-  [L('按错假了怎么办？','Applied for the wrong leave?'),L('还没批准就自己取消再重新申请；已经批准就按「申请取消」。','If it is still waiting, cancel and apply again. If approved, tap Ask to cancel.')],
-  [L('忘记 PIN 或输错太多次？','Forgot your PIN or got locked out?'),L('输错 5 次要等 10 分钟；一天内输错太多次会锁 24 小时，并 email 通知你。忘记了就在登入页按「忘记 PIN？」，验证码会发到你确认过的 email（也看看 spam），自己设新 PIN。还没确认 email 或收不到，就找 Baba、Hui Min 或 Nicholas 重设。','After 5 wrong tries, wait 10 minutes; after too many in a day the account locks for 24 hours and you get an email. If you forgot it, tap Forgot your PIN? on the sign-in page; a code goes to the email you confirmed (check spam) and you set a new PIN. If you have not confirmed an email or get nothing, ask Baba, Hui Min or Nicholas.')],
+  [L('Check in 读不到位置？','Location not working at check-in?'),L('照画面上的步骤打开位置权限。读不到也可以打卡，会记录时间和你选的地点。','Follow the steps on screen to allow location. You can still check in; the time and place you chose are recorded.')],
+  [L('收不到通知？','Not getting notifications?'),L('iPhone 要从主画面的 MySavvy icon 打开。去手机设定 → 通知，确定 MySavvy 是允许的。','On iPhone, open MySavvy from the home-screen icon. In phone Settings → Notifications, allow MySavvy.')],
+  [L('PIN 输错被锁？','Locked out after wrong PINs?'),L('在登入页按「忘记 PIN？」马上重设。收不到 email 就找 Baba、Hui Min 或 Nicholas。','Tap Forgot your PIN? on the sign-in page to reset it now. No email? Ask Baba, Hui Min or Nicholas.')],
   [L('还有问题？','Still stuck?'),L('WhatsApp HR 或你的主管。','WhatsApp HR or your approver.')]
 ];
 function vHelp(){
@@ -1260,7 +1210,7 @@ function vHelp(){
   h+='<p class="mj-label mj-in"'+I()+'>'+L('基本','Basics')+'</p><div class="mj-list">'+base.map((x,n)=>topic(x,n)).join('')+'</div>';
   if(boss.length)h+='<p class="mj-label mj-in"'+I()+'>'+L('主管 / 管理','Managers · Admin')+'</p><div class="mj-list">'+boss.map((x,n)=>topic(x,base.length+n)).join('')+'</div>';
   h+='<p class="mj-label mj-in"'+I()+'>'+L('常见问题','Questions')+'</p><div class="mj-list">'+FAQ().map((f,n)=>'<details class="mj-item mj-in" name="mjg" data-k="q'+n+'"'+I()+(open('q'+n)?' open':'')+'><summary><span class="mj-q">Q</span><span class="mj-t">'+f[0]+'</span><span class="mj-pm" aria-hidden="true"></span></summary><p class="mj-a"><span>A</span>'+f[1]+'</p></details>').join('')+'</div>';
-  h+='<p class="mj-label mj-in"'+I()+'>'+L('最近更新','Updates')+'</p><div class="mj-list">'+NEWS().map((n,k)=>'<details class="mj-item mj-in" name="mjg" data-k="n'+k+'"'+I()+(open('n'+k)?' open':'')+'><summary><span class="mj-q">'+(k===0?'●':'○')+'</span><span class="mj-t mj-date">'+dLong(parse(n.v))+(k===0?'<span class="mj-new">NEW</span>':'')+'</span><span class="mj-pm" aria-hidden="true"></span></summary><div class="mj-body"><ul class="mj-news">'+n.items.map(x=>'<li>'+ic(x[0],18)+'<span><b>'+x[1]+'</b><p>'+x[2]+'</p></span></li>').join('')+'</ul></div></details>').join('')+'</div>';
+  h+='<p class="mj-label mj-in"'+I()+'>'+L('最近更新','Updates')+'</p><div class="mj-list">'+NEWS().slice(0,3).map((n,k)=>'<details class="mj-item mj-in" name="mjg" data-k="n'+k+'"'+I()+(open('n'+k)?' open':'')+'><summary><span class="mj-q">'+(k===0?'●':'○')+'</span><span class="mj-t mj-date">'+dLong(parse(n.v))+(k===0?'<span class="mj-new">NEW</span>':'')+'</span><span class="mj-pm" aria-hidden="true"></span></summary><div class="mj-body"><ul class="mj-news">'+n.items.map(x=>'<li>'+ic(x[0],18)+'<span><b>'+x[1]+'</b><p>'+x[2]+'</p></span></li>').join('')+'</ul></div></details>').join('')+'</div>';
   h+='<div class="mj-foot mj-in"'+I()+'>';
   if(INSTALL&&!IS_APP)h+='<button class="mj-btn" data-act="install" style="align-self:center">'+L('安装 MySavvy app','Install the MySavvy app')+'</button>';
   if(!inHR()&&st.user.inLeave)h+='<button class="mj-link" data-act="tourAgain">'+L('再看一次导览','Show the tour again')+'</button>';
@@ -1280,7 +1230,7 @@ const TOUR=()=>[
    EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
   {v:'2026-12-12.3',items:[
-    ['help',L('新的使用说明','A simpler Help page'),L('「？使用说明」换了新样子：更干净、字更好读，点一个题目就一步一步展开。常见问题和最近更新也在同一页。','Help has a new, calmer look: easier to read, and each topic opens one step at a time. Questions and recent updates are on the same page.')]]},
+    ['help',L('新的使用说明','A simpler Help page'),L('「？使用说明」换了新样子，只留最重要的几步：登入、放到手机、打卡、请假、看结果。点一个题目就一步一步展开。','Help has a new, calmer look with only the key steps: sign in, put it on your phone, check in, apply for leave, see the result. Tap a topic to open it step by step.')]]},
   {v:'2026-12-12.2',items:[
     ['cal',L('明年的假用明年的天数','Next year\'s leave uses next year\'s days'),L('现在申请 2027 年的 Annual leave，会用 2027 年的天数来算，跨年的假（例如 28/12 到 4/1）会分开算进两年。','Annual leave in 2027 now uses your 2027 days. Leave over New Year (e.g. 28 Dec to 4 Jan) is split between the two years.')],
     ['key',L('帐号更安全','Safer sign-in'),L('PIN 一直输错，帐号会锁 24 小时并 email 通知你；按「忘记 PIN？」可以马上重设。重设 PIN 后，其他手机会自动登出。','After many wrong PINs the account locks for 24 hours and you get an email; Forgot your PIN? unlocks it at once. After a PIN reset, other phones are signed out.')]]},
