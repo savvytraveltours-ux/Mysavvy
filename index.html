@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-12.1">
+<meta name="mysavvy-build" content="2026-12-12.2">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -497,7 +497,7 @@ function placeFromSheet(p){
 function loadData(d){
   SHEET_DATA=d;
   TODAY=parse(d.today);NOTICE=d.notice||14;REPL_NOTICE=d.replNotice||3;HOL={};(d.holidays||[]).forEach(h=>{HOL[h.date]=h.name;});YEAR=d.year||TODAY.getFullYear();EARLIEST=addDays(TODAY,NOTICE);
-  const all=d.staff.map(s=>({u:s.u,name:s.name,nick:s.nick,team:s.team,role:s.job||s.team,ap:s.ap||[],ent:s.ent!=null?+s.ent:null,open:+(s.open||0),sup:!!s.sup,wa:s.wa||'',bal:s.bal||null,join:s.join||'',inLeave:s.inLeave!==false,needPin:!!s.needPin,active:true}));
+  const all=d.staff.map(s=>({u:s.u,name:s.name,nick:s.nick,team:s.team,role:s.job||s.team,ap:s.ap||[],ent:s.ent!=null?+s.ent:null,open:+(s.open||0),sup:!!s.sup,wa:s.wa||'',bal:s.bal||null,balNext:s.balNext||null,join:s.join||'',inLeave:s.inLeave!==false,needPin:!!s.needPin,active:true}));
   byU={};all.forEach(s=>{byU[s.u]=s;});
   S=all.filter(s=>s.inLeave);
   OFFICES=d.offices.map(o=>({id:o.name,name:o.name,addr:o.addr,lat:+o.lat,lng:+o.lng,r:+o.r||200}));
@@ -541,8 +541,11 @@ function rel(ms){
   return days===1?L('昨天','yesterday'):L(days+' 天前',days+' days ago');
 }
 
-function usage(u){
-  const p=byU[u],b=p&&p.bal;
+/* y = calendar year of the leave. The Sheet sends this year's balance (bal) and next year's (balNext),
+   so a January request made in December is checked against next year's days. */
+function usage(u,y){
+  const p=byU[u],b=p&&(y&&y!==YEAR?(y===YEAR+1?p.balNext:null):p.bal);
+  if(y&&y!==YEAR&&!b)return null;
   if(!b)return {used:0,pend:0,remain:0,avail:0,mc:0,emg:0,ent:0,mcLimit:14,hosp:0,repl:0,soon:null};
   return {used:b.annual.used,pend:b.annual.pend,remain:b.annual.remain,avail:b.annual.avail,mc:b.mc.used,emg:b.annual.emg,ent:b.annual.ent,mcLimit:b.mc.limit,hosp:b.hosp.used,repl:b.repl.avail,soon:b.repl.soon};
 }
@@ -577,10 +580,16 @@ function check(){
   if(out.days===0||(single&&f.half&&!isWork(a)))out.errors.push({m:L('你选的日期是周末或公共假期，本来就不用上班，不需要请假。','Those dates are a weekend or public holiday, so you do not need leave.')});
   const mine=reqs.find(r=>r.u===u.u&&r.id!==f.editId&&(r.status==='pending'||LIVE(r))&&overlaps(r,f));
   if(mine)out.errors.push({m:L('这段日期你已经有申请了（'+dShort(parse(mine.start))+'）。','You already have a request for these dates ('+dShort(parse(mine.start))+').')});
-  const us=usage(u.u),old=f.editId?reqs.find(r=>r.id===f.editId):null,back=old&&old.status==='pending'?old.days:0;
+  const yA=a.getFullYear(),yB=b.getFullYear(),us=usage(u.u,yA)||usage(u.u),old=f.editId?reqs.find(r=>r.id===f.editId):null;
+  /* days of a request that fall in year y (leave over New Year is split between the two years) */
+  const inYr=(s0,e0,half,y)=>{const s1=parse(s0),e1=parse(e0);if(e1.getFullYear()<y||s1.getFullYear()>y)return 0;if(half)return s1.getFullYear()===y?0.5:0;const x=s1.getFullYear()<y?new Date(y,0,1):s1,z=e1.getFullYear()>y?new Date(y,11,31):e1;return workBetween(x,z);};
+  const backIn=y=>old&&old.status==='pending'&&(old.type==='annual'||old.type==='emergency')?inYr(old.start,old.end,old.half,y):0,back=old&&old.status==='pending'?inYr(old.start,old.end,old.half,yA):0;
+  if(f.type==='annual'){
+    for(let y=yA;y<=yB;y++){const uy=usage(u.u,y);if(!uy)continue;const dy=single&&f.half?0.5:inYr(f.start,f.end,null,y);
+      if(dy>uy.avail+backIn(y))out.errors.push({m:L(y+' 年的 annual leave 不够：还可以申请 '+fmtN(Math.max(uy.avail+backIn(y),0))+' 天，这次 '+y+' 年要 '+fmtN(dy)+' 天。','Not enough '+y+' annual leave: you can still apply for '+fmtN(Math.max(uy.avail+backIn(y),0))+', and this needs '+fmtN(dy)+' in '+y+'.')});}
+  }
   if(f.type==='annual'){
     if(a<EARLIEST)out.errors.push({m:L('Annual leave 要提前 '+NOTICE+' 天申请，最早可以选 '+dLong(nextWork(EARLIEST))+'。如果是临时有急事，可以改用 Emergency leave。','Annual leave needs '+NOTICE+' days\' notice. The earliest date you can pick is '+dLong(nextWork(EARLIEST))+'. If something urgent came up, use Emergency leave.'),act:f.editId?null:'toEmergency'});
-    if(out.days>us.avail+back)out.errors.push({m:L('你的 annual leave 不够：还可以申请 '+fmtN(Math.max(us.avail+back,0))+' 天，这次要 '+fmtN(out.days)+' 天。','You do not have enough annual leave: you can still apply for '+fmtN(Math.max(us.avail+back,0))+' '+dayWord(us.avail)+', and this needs '+fmtN(out.days)+'.')});
     out.after=us.remain-out.days;
   }
   if(f.type==='emergency'){
@@ -1117,7 +1126,8 @@ function helpSecs(){
     [L('首页按「我想放假」，临时有事就按「临时有急事」。','On Home tap I want time off, or Something urgent came up.')],
     [L('选日期。只放半天就选「只请上午」或「只请下午」（算 0.5 天）。','Pick the dates. For half a day choose Morning only or Afternoon only (counts as 0.5).')],
     [L('写原因，按「送出申请」。主管会收到 email，你也可以按 WhatsApp 按钮通知他。','Add a reason and tap Send. Your approver gets an email, and you can also tap the WhatsApp button.')],
-    [L('Annual leave 要提前 '+NOTICE+' 天申请。Emergency 不用提前，但会扣 Annual leave。','Annual leave needs '+NOTICE+' days notice. Emergency leave needs none but uses annual leave.')]],
+    [L('Annual leave 要提前 '+NOTICE+' 天申请。Emergency 不用提前，但会扣 Annual leave。','Annual leave needs '+NOTICE+' days notice. Emergency leave needs none but uses annual leave.')],
+    [L('申请明年的假，会用明年的天数。跨年的假（例如 28/12 到 4/1）会分开算进两年。','Leave next year uses next year\'s days. Leave over New Year (e.g. 28 Dec to 4 Jan) is split between the two years.')]],
     tip:L('周末和公司公共假期不会扣假。首页红色卡片看得到你还剩几天。','Weekends and company holidays are not counted. The red card on Home shows what you have left.')});
   H.push({c:'med',i:'cross',t:L('MC / Hospitalisation 病假','Sick leave (MC) and hospitalisation'),s:[
     [L('首页按「我生病了」。','On Home tap I am sick.')],
@@ -1172,7 +1182,7 @@ const FAQ=()=>[
   [L('下面的菜单跑到画面中间？','The bottom menu is in the middle of the screen?'),L('iPhone 打字后偶尔会这样，现在已经自动修正。如果还看到，往上或往下滑一下，或关掉 MySavvy 再打开。','This can happen on iPhone after typing; MySavvy now fixes it automatically. If you still see it, scroll a little, or close and reopen MySavvy.')],
   [L('要换手机号码或 email？','Need to change your mobile number or email?'),L('请告诉 HR，在 Sheet 同事 tab 改。','Tell HR; they change it in the staff sheet.')],
   [L('按错假了怎么办？','Applied for the wrong leave?'),L('还没批准就自己取消再重新申请；已经批准就按「申请取消」。','If it is still waiting, cancel and apply again. If approved, tap Ask to cancel.')],
-  [L('忘记 PIN 或输错太多次？','Forgot your PIN or got locked out?'),L('输错太多次要等 10 分钟。忘记了就在登入页按「忘记 PIN？」，验证码会发到你确认过的 email（也看看 spam），自己设新 PIN。还没确认 email 或收不到，就找 Baba、Hui Min 或 Nicholas 重设。','After too many wrong tries, wait 10 minutes. If you forgot it, tap Forgot your PIN? on the sign-in page; a code goes to the email you confirmed (check spam) and you set a new PIN. If you have not confirmed an email or get nothing, ask Baba, Hui Min or Nicholas.')],
+  [L('忘记 PIN 或输错太多次？','Forgot your PIN or got locked out?'),L('输错 5 次要等 10 分钟；一天内输错太多次会锁 24 小时，并 email 通知你。忘记了就在登入页按「忘记 PIN？」，验证码会发到你确认过的 email（也看看 spam），自己设新 PIN。还没确认 email 或收不到，就找 Baba、Hui Min 或 Nicholas 重设。','After 5 wrong tries, wait 10 minutes; after too many in a day the account locks for 24 hours and you get an email. If you forgot it, tap Forgot your PIN? on the sign-in page; a code goes to the email you confirmed (check spam) and you set a new PIN. If you have not confirmed an email or get nothing, ask Baba, Hui Min or Nicholas.')],
   [L('还有问题？','Still stuck?'),L('WhatsApp HR 或你的主管。','WhatsApp HR or your approver.')]
 ];
 function vHelp(){
@@ -1198,6 +1208,9 @@ const TOUR=()=>[
 /* ---------- 新功能 alert: shown once per person after an update ----------
    EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
+  {v:'2026-12-12.2',items:[
+    ['cal',L('明年的假用明年的天数','Next year\'s leave uses next year\'s days'),L('现在申请 2027 年的 Annual leave，会用 2027 年的天数来算，跨年的假（例如 28/12 到 4/1）会分开算进两年。','Annual leave in 2027 now uses your 2027 days. Leave over New Year (e.g. 28 Dec to 4 Jan) is split between the two years.')],
+    ['key',L('帐号更安全','Safer sign-in'),L('PIN 一直输错，帐号会锁 24 小时并 email 通知你；按「忘记 PIN？」可以马上重设。重设 PIN 后，其他手机会自动登出。','After many wrong PINs the account locks for 24 hours and you get an email; Forgot your PIN? unlocks it at once. After a PIN reset, other phones are signed out.')]]},
   {v:'2026-12-12',items:[
     ['home',L('Android 可以真正安装 MySavvy','Android: install MySavvy as a real app'),L('Chrome ⋮ →「安装应用」，会有红色 MySavvy icon，打开时全屏，没有网址栏。之前加的是普通快捷方式（灰色字母 icon）的话，请删掉再加一次。','Chrome ⋮ → Install app gives the red MySavvy icon and opens full screen. If you added a plain shortcut before (a grey letter icon), delete it and add it again.')],
     ['clock',L('信号不好也不怕','Weak signal is OK now'),L('网络慢时最多等 40 秒就会叫你再按一次，不会再把你登出。Check in 按两次也不会变成 Check out。','On a slow connection MySavvy waits at most 40 seconds and asks you to tap again; it no longer signs you out. Tapping Check in twice will not turn into a check-out.')],
@@ -1298,6 +1311,7 @@ const ERR={
   no_email:()=>L('你还没确认 email，不能自己重设。请找 Baba、Hui Min 或 Nicholas 帮你重设 PIN。','You have not confirmed an email yet, so you cannot reset it yourself. Ask Baba, Hui Min or Nicholas to reset your PIN.'),
   pin_same:()=>L('新的 PIN 不能跟临时 PIN 一样。','Your new PIN must be different from the temporary one.'),
   notice:r=>L('Annual leave 要提前 '+NOTICE+' 天申请，最早可以选 '+r.earliest+'。','Annual leave needs '+NOTICE+' days\' notice. The earliest date is '+r.earliest+'.'),
+  locked_long:()=>L('输错太多次，帐号先锁 24 小时，也发了 email 通知你。如果是你自己，按「忘记 PIN？」用 email 验证码马上重设。','Too many wrong PINs, so the account is locked for 24 hours and you were emailed. If it was you, tap Forgot your PIN? to reset it now with an email code.'),
   not_enough:r=>L('你的 annual leave 不够：还可以申请 '+fmtN(Math.max(r.avail,0))+' 天。','You do not have enough annual leave: you can still apply for '+fmtN(Math.max(r.avail,0))+'.'),
   overlap:r=>L('这段日期你已经申请过了（'+r.start+'）。','You already have a request for these dates ('+r.start+').'),
   weekend:()=>L('你选的日期是周末，不需要请假。','Those dates are on a weekend, so you do not need leave.'),
