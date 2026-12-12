@@ -1156,30 +1156,20 @@ const TOUR=()=>[
   ['[data-act="help"]',L('不会用？按这里','Need help? Tap here'),L('随时按「？使用说明」看一步一步的教学。','Tap Help any time for step-by-step guides.')]
 ];
 /* ---------- 新功能 alert: shown once per person after an update ----------
-   EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
+   EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) ONLY for important changes staff must know (Baba 2026-12-12: not every fix), add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
-  {v:'2026-12-12.3',items:[
-    ['help',L('使用说明变短了','A shorter Help page'),L('「？使用说明」只留最重要的几步：登入、放到手机 + 开通知、打卡、请假、看结果。每个题目最多 3 步。','Help now has only the key steps: sign in, phone + notifications, check in, apply for leave, see the result. At most 3 steps per topic.')]]},
   {v:'2026-12-12.2',items:[
     ['cal',L('明年的假用明年的天数','Next year\'s leave uses next year\'s days'),L('现在申请 2027 年的 Annual leave，会用 2027 年的天数来算，跨年的假（例如 28/12 到 4/1）会分开算进两年。','Annual leave in 2027 now uses your 2027 days. Leave over New Year (e.g. 28 Dec to 4 Jan) is split between the two years.')],
     ['key',L('帐号更安全','Safer sign-in'),L('PIN 一直输错，帐号会锁 24 小时并 email 通知你；按「忘记 PIN？」可以马上重设。重设 PIN 后，其他手机会自动登出。','After many wrong PINs the account locks for 24 hours and you get an email; Forgot your PIN? unlocks it at once. After a PIN reset, other phones are signed out.')]]},
   {v:'2026-12-12',items:[
-    ['home',L('Android 可以真正安装 MySavvy','Android: install MySavvy as a real app'),L('Chrome ⋮ →「安装应用」，会有红色 MySavvy icon，打开时全屏，没有网址栏。之前加的是普通快捷方式（灰色字母 icon）的话，请删掉再加一次。','Chrome ⋮ → Install app gives the red MySavvy icon and opens full screen. If you added a plain shortcut before (a grey letter icon), delete it and add it again.')],
-    ['clock',L('信号不好也不怕','Weak signal is OK now'),L('网络慢时最多等 40 秒就会叫你再按一次，不会再把你登出。Check in 按两次也不会变成 Check out。','On a slow connection MySavvy waits at most 40 seconds and asks you to tap again; it no longer signs you out. Tapping Check in twice will not turn into a check-out.')],
-    ['clock',L('位置读不到会教你怎么开','Clear help when location fails'),L('会告诉你是没有权限、定位没开还是读太久，iPhone 和 Android 各有步骤。GPS 不准时记录写「GPS 不准」，不会标 ⚠。','It tells you if it is no permission, Location off or too slow, with steps for iPhone and Android. Rough GPS is shown as Rough GPS, not ⚠.')],
-    ['list',L('从 WhatsApp / Facebook / WeChat 打开会提醒你','Reminder when opened inside WhatsApp / Facebook / WeChat'),L('会提示你用 Chrome 或 Safari 打开，才可以加到主画面和开通知。','You are asked to open it in Chrome or Safari so you can add it to your home screen and turn on notifications.')]]},
+    ['home',L('Android 可以真正安装 MySavvy','Android: install MySavvy as a real app'),L('Chrome ⋮ →「安装应用」，会有红色 MySavvy icon，打开时全屏，没有网址栏。之前加的是普通快捷方式（灰色字母 icon）的话，请删掉再加一次。','Chrome ⋮ → Install app gives the red MySavvy icon and opens full screen. If you added a plain shortcut before (a grey letter icon), delete it and add it again.')]]},
   {v:'2026-12-09.3',items:[
-    ['key',L('忘记 PIN 可以自己重设 🔑','Reset your own PIN 🔑'),L('登入页按「忘记 PIN？」，验证码发到你的 email，自己设新 PIN，不用再找人。','Tap Forgot your PIN? on the sign-in page. We email you a code and you set a new PIN yourself.')],
-    ['people',L('请先确认电话和 email','Please confirm your phone and email'),L('登入后会请你填手机号码和自己的 email，输入 email 收到的验证码就好。只做一次。','After signing in you will be asked for your mobile number and your own email, confirmed with a code we email you. You only do this once.')]]},
-  {v:'2026-12-09.2',items:[   /* .2 = second update on the same day */
-    ['bell',L('手机通知 🔔','Phone notifications 🔔'),L('首页按「🔔 开启通知」。有人请假会通知主管，批准或没批准会通知你，晚上 7pm 还没 Check out 也会提醒你。iPhone 要先把 MySavvy 加到主画面。','Tap 🔔 Turn on on Home. Managers are told when someone applies, you are told when your leave is decided, and you get a reminder at 7pm if you forgot to check out. On iPhone, add MySavvy to your home screen first.')],
-    ['list',L('MySavvy 会自动更新','MySavvy updates itself'),L('不用登出。每次回到 MySavvy，如果有新版本，它会自己重新载入，你就会看到新功能。','No need to sign out. When you come back to MySavvy and there is a new version, it reloads by itself so you get the new features.')],
-    ['home',L('Huawei 手机：用华为浏览器加到桌面','Huawei phones: add from Huawei Browser'),L('Huawei / Honor 手机请用「华为浏览器」→「添加到桌面」，才会有红色 MySavvy logo。没有 Google 服务的手机收不到通知，email 和 WhatsApp 照旧。','On Huawei / Honor phones use Huawei Browser → Add to home screen to get the red MySavvy logo. Phones without Google services cannot get notifications; email and WhatsApp still work.')],
-    ['home',L('修好：iPhone 下面的菜单跑到中间','Fixed: bottom menu floating mid-screen on iPhone'),L('从主画面打开 MySavvy 时，菜单会好好留在最下面。','When you open MySavvy from the home screen, the menu now stays at the bottom.')]]},
+    ['key',L('忘记 PIN 可以自己重设 🔑','Reset your own PIN 🔑'),L('登入页按「忘记 PIN？」，验证码发到你的 email，自己设新 PIN，不用再找人。','Tap Forgot your PIN? on the sign-in page. We email you a code and you set a new PIN yourself.')]]},
+  {v:'2026-12-09.2',items:[
+    ['bell',L('手机通知 🔔','Phone notifications 🔔'),L('首页按「🔔 开启通知」。有人请假会通知主管，批准或没批准会通知你，晚上 7pm 还没 Check out 也会提醒你。iPhone 要先把 MySavvy 加到主画面。','Tap 🔔 Turn on on Home. Managers are told when someone applies, you are told when your leave is decided, and you get a reminder at 7pm if you forgot to check out. On iPhone, add MySavvy to your home screen first.')]]},
   {v:'2026-12-09',items:[
     ['clock',L('Check in 可以选地点','Choose where you check in'),L('按 Check in 后选 Klang Sentral、Setia Indah 或「外出 Out of office」。外出要选原因，例如见客户、带团。Check out 也一样。','After tapping Check in, choose Klang Sentral, Setia Indah or Out of office. For Out of office, pick a reason such as a client visit or a tour. Check out works the same way.')],
-    ['home',L('MySavvy 可以放到手机主画面','Put MySavvy on your home screen'),L('像 app 一样，按 icon 就打开，全屏。步骤在「？使用说明」→「把 MySavvy 放到手机主画面」。','It opens full screen from an icon, like an app. Steps are in Help → Put MySavvy on your phone like an app.')],
-    ['list',L('有新功能会通知你','You will be told about new features'),L('以后 MySavvy 更新，登入时会跳出来告诉你改了什么。全部记录在「？使用说明」最下面的「最近更新」。','When MySavvy is updated, you will see what changed after signing in. All updates are listed under Recent updates at the bottom of Help.')]]}
+    ['home',L('MySavvy 可以放到手机主画面','Put MySavvy on your home screen'),L('像 app 一样，按 icon 就打开，全屏。步骤在「？使用说明」→「把 MySavvy 放到手机主画面」。','It opens full screen from an icon, like an app. Steps are in Help → Put MySavvy on your phone like an app.')]]}
 ];
 function newsFor(u){
   const k='mysavvy-news-'+u.u,seen=LS(k),all=NEWS(),latest=all[0].v;
