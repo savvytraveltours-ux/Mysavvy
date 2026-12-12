@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-12.2">
+<meta name="mysavvy-build" content="2026-12-12.3">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -313,24 +313,94 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 /* 使用说明 + first-login tour */
 .ghost.help{background:var(--accent);border-color:var(--accent);color:#fff;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .ghost.help:hover{color:#fff;filter:brightness(1.1)}
-.help-h{display:flex;align-items:center;gap:12px}
-.help-acc{display:flex;flex-direction:column;gap:10px}
-.help-acc details{background:var(--surface);border:1px solid var(--line);border-radius:18px}
-.help-acc summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:56px;font-weight:700;cursor:pointer}
-.help-acc summary::-webkit-details-marker{display:none}
-.help-acc summary>span:last-child{flex:1}
-.help-acc summary::after{content:"+";font-size:22px;line-height:1;color:var(--ink-2)}
-.help-acc details[open] summary::after{content:"–"}
-.help-i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent)}
-.help-i.k-annual{background:var(--annual-soft);color:var(--annual)}.help-i.k-med{background:var(--med-soft);color:var(--med)}.help-i.k-emg{background:var(--emg-soft);color:var(--emg)}.help-i.k-tour{background:var(--tour-soft);color:var(--tour)}.help-i.k-ok{background:var(--ok-soft);color:var(--ok)}
-.help-steps{margin:0;padding:0 16px 16px;list-style:none;counter-reset:hs;display:flex;flex-direction:column;gap:10px;font-size:16px}
-.help-steps li{counter-increment:hs;display:grid;grid-template-columns:28px 1fr;gap:10px}
-.help-steps li::before{content:counter(hs);width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:14px;display:grid;place-items:center}
-.help-tip{margin:0 16px 16px;background:var(--ok-soft);color:var(--ok);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:600}
-.help-a{padding:0 16px 16px;font-size:16px}
-.help-sec{font-size:14px;font-weight:800;color:var(--ink-2);margin-top:6px}
-@media (max-width:420px){.top .wm{display:none}}
+/* 使用说明 — MUJI style: unbleached paper, hairlines, thin line icons, quiet type, gentle motion */
+.mj{--mj-paper:#F4F1EA;--mj-card:#FBFAF7;--mj-ink:#3B3733;--mj-ink2:#8B857C;--mj-line:#E2DCD1;--mj-kraft:#B9A88A;--mj-red:var(--accent);
+  display:flex;flex-direction:column;gap:30px;color:var(--mj-ink);font-family:var(--body);letter-spacing:.01em}
+.mj .ic{stroke-width:1.4}
+.mj-top{display:flex;align-items:center;justify-content:space-between}
+.mj-back{background:none;border:1px solid var(--mj-line);border-radius:99px;width:44px;height:44px;display:grid;place-items:center;color:var(--mj-ink2)}
+.mj-back:active{background:var(--mj-paper)}
+.mj-kick{font-size:11px;letter-spacing:.32em;color:var(--mj-ink2);text-transform:uppercase}
+.mj-head{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.mj-head h1{font-family:var(--body);font-weight:500;font-size:28px;letter-spacing:.08em;color:var(--mj-ink)}
+.mj-head p{color:var(--mj-ink2);font-size:15px}
+.mj-head .mj-rule{width:28px;height:1px;background:var(--mj-red);margin-top:4px}
+.mj-label{display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:.24em;color:var(--mj-ink2);text-transform:uppercase;margin-bottom:-14px}
+.mj-label::after{content:"";flex:1;height:1px;background:var(--mj-line)}
+.mj-list{border-top:1px solid var(--mj-line)}
+.mj-item{border-bottom:1px solid var(--mj-line)}
+.mj-item summary{list-style:none;display:flex;align-items:center;gap:14px;padding:18px 2px;min-height:64px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mj-item summary::-webkit-details-marker{display:none}
+.mj-item summary:active{background:rgba(185,168,138,.08)}
+.mj-no{font-size:12px;color:var(--mj-kraft);font-variant-numeric:tabular-nums;width:20px;flex:none;letter-spacing:.06em}
+.mj-ic{width:38px;height:38px;border:1px solid var(--mj-line);border-radius:50%;display:grid;place-items:center;flex:none;color:var(--mj-ink);background:var(--mj-card);transition:border-color .3s,color .3s}
+.mj-t{flex:1;font-size:16px;font-weight:500;line-height:1.4}
+.mj-pm{width:14px;height:14px;position:relative;flex:none;margin-right:4px}
+.mj-pm::before,.mj-pm::after{content:"";position:absolute;left:0;top:50%;width:14px;height:1px;background:var(--mj-ink2);transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.mj-pm::after{transform:rotate(90deg)}
+.mj-item[open] .mj-pm::after{transform:rotate(0deg)}
+.mj-item[open] .mj-ic{border-color:var(--mj-red);color:var(--mj-red)}
+.mj-body{padding:0 2px 22px 34px;display:flex;flex-direction:column;gap:16px}
+.mj-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.mj-steps li{display:grid;grid-template-columns:26px 1fr;gap:14px;position:relative;padding-bottom:16px;font-size:15.5px;line-height:1.65;color:var(--mj-ink)}
+.mj-steps li:last-child{padding-bottom:0}
+.mj-steps li::before{content:"";position:absolute;left:12.5px;top:28px;bottom:2px;width:1px;background:var(--mj-line);transform-origin:top}
+.mj-steps li:last-child::before{display:none}
+.mj-dot{width:26px;height:26px;border-radius:50%;border:1px solid var(--mj-kraft);display:grid;place-items:center;font-size:12px;color:var(--mj-ink2);background:var(--mj-card);font-variant-numeric:tabular-nums}
+.mj-steps li:first-child .mj-dot{border-color:var(--mj-red);color:var(--mj-red)}
+.mj-tip{display:flex;gap:12px;align-items:baseline;background:var(--mj-paper);padding:12px 14px;font-size:14.5px;color:var(--mj-ink);line-height:1.6}
+.mj-tip b{font-weight:500;font-size:11px;letter-spacing:.2em;color:var(--mj-ink2);flex:none;text-transform:uppercase}
+.mj-btn{align-self:flex-start;background:var(--mj-ink);color:#fff;border:0;border-radius:2px;padding:12px 22px;font-size:15px;letter-spacing:.08em;min-height:46px}
+.mj-q{font-size:13px;color:var(--mj-kraft);flex:none;width:20px;letter-spacing:.06em}
+.mj-a{padding:0 2px 22px 34px;font-size:15px;line-height:1.7;color:var(--mj-ink)}
+.mj-a span{color:var(--mj-red);font-size:13px;margin-right:10px}
+.mj-news{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.mj-news li{display:grid;grid-template-columns:20px 1fr;gap:12px;align-items:start}
+.mj-news .ic{color:var(--mj-ink2);margin-top:2px}
+.mj-news b{display:block;font-weight:500;font-size:15px}
+.mj-news p{color:var(--mj-ink2);font-size:14px;line-height:1.6}
+.mj-date{font-size:13px;letter-spacing:.06em}
+.mj-new{font-size:10px;letter-spacing:.2em;color:var(--mj-red);border:1px solid var(--mj-red);padding:1px 6px;margin-left:8px;vertical-align:2px}
+.mj-foot{display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:6px}
+.mj-link{background:none;border:0;color:var(--mj-ink2);font-size:14px;letter-spacing:.08em;text-decoration:underline;text-underline-offset:4px;min-height:44px}
+.mj-sign{font-size:11px;letter-spacing:.3em;color:var(--mj-kraft);text-transform:uppercase}
+/* motion: quiet, short, once. Nothing moves for people who ask for less motion. */
+@media (prefers-reduced-motion:no-preference){
+  .mj.anim .mj-in{animation:mjUp .6s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(min(var(--i,0),10) * 55ms)}
+  .mj-item[open] .mj-body,.mj-item[open] .mj-a{animation:mjFade .45s ease both}
+  .mj-item[open] .mj-steps li{animation:mjUp .5s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--s,0) * 70ms + 60ms)}
+  .mj-item[open] .mj-steps li::before{animation:mjLine .5s ease both;animation-delay:calc(var(--s,0) * 70ms + 220ms)}
+  .mj-item[open] .mj-tip{animation:mjUp .5s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--n,0) * 70ms + 120ms)}
+  .mj-head .mj-rule{animation:mjRule .9s .25s cubic-bezier(.2,.7,.2,1) both;transform-origin:left}
+  .mj-ic{transition:border-color .3s,color .3s,transform .3s}
+  .mj-item summary:active .mj-ic{transform:scale(.94)}
+  @supports (interpolate-size:allow-keywords){
+    .mj{interpolate-size:allow-keywords}
+    .mj-item::details-content{block-size:0;overflow:hidden;transition:block-size .4s cubic-bezier(.2,.7,.2,1),content-visibility .4s allow-discrete}
+    .mj-item[open]::details-content{block-size:auto}
+  }
+}
+@keyframes mjUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes mjFade{from{opacity:0}to{opacity:1}}
+@keyframes mjLine{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mjRule{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+/* first-login tour, same quiet style */
 .tour{position:fixed;inset:0;z-index:50}
+.tour-ring{position:fixed;border-radius:20px;box-shadow:0 0 0 2px #fff,0 0 0 9999px rgba(40,36,32,.55);pointer-events:none}
+.tour-pop{position:fixed;left:50%;transform:translateX(-50%);width:min(480px,calc(100% - 32px));background:#FBFAF7;border:1px solid #E2DCD1;border-radius:4px;padding:20px 20px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 18px 50px rgba(40,36,32,.18);color:#3B3733}
+.tour-pop .mj-kick{margin-bottom:2px}
+.tour-pop h2{font-family:var(--body);font-weight:500;font-size:20px;letter-spacing:.04em}
+.tour-pop p{color:#8B857C;font-size:15px;line-height:1.65}
+.tour-row{display:flex;align-items:center;gap:8px;margin-top:6px}
+.tour-dots{flex:1;display:flex;gap:6px;align-items:center}.tour-dots i{width:18px;height:2px;background:#E2DCD1;transition:background .3s,width .3s}.tour-dots i.on{background:var(--accent);width:28px}
+.tour-skip{background:none;border:0;color:#8B857C;font-size:14px;letter-spacing:.06em;padding:10px;min-height:44px}
+.tour-next{background:#3B3733;color:#fff;border:0;border-radius:2px;padding:10px 20px;font-size:15px;letter-spacing:.08em;min-height:44px}
+@media (prefers-reduced-motion:no-preference){
+  .tour.anim .tour-pop{animation:mjPop .45s cubic-bezier(.2,.7,.2,1) both}
+  .tour.anim .tour-ring{animation:mjFade .35s ease both}
+}
+@keyframes mjPop{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (max-width:420px){.top .wm{display:none}}
 .news{position:fixed;inset:0;z-index:60;background:rgba(30,15,12,.62);display:flex;align-items:center;justify-content:center;padding:16px}
 .news-box{width:min(520px,100%);max-height:calc(100% - 32px);overflow:auto;background:var(--surface);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
 .news-box h2{font-size:24px}
@@ -340,13 +410,6 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .news-list li > span:first-child{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
 .news-list b{display:block;font-family:var(--display);font-size:17px}
 .news-list p{color:var(--ink-2);font-size:15px}
-.tour-ring{position:fixed;border-radius:22px;box-shadow:0 0 0 4px #fff,0 0 0 9999px rgba(30,15,12,.62);pointer-events:none}
-.tour-pop{position:fixed;left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 32px));background:var(--surface);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:8px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
-.tour-pop p{color:var(--ink-2);font-size:16px}
-.tour-row{display:flex;align-items:center;gap:8px;margin-top:4px}
-.tour-dots{flex:1;display:flex;gap:6px}.tour-dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.tour-dots i.on{background:var(--accent)}
-.tour-skip{background:none;border:0;color:var(--ink-2);font-weight:700;padding:10px;min-height:44px}
-.tour-next{width:auto;min-height:44px;padding:10px 18px}
 </style>
 </head><body>
 <div id="app"></div>
@@ -1079,7 +1142,7 @@ function shell(){
 }
 const app=document.getElementById('app');
 /* ---------- 使用说明 (in-app user guide) + first-login tour ---------- */
-P.key='<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>';P.plane='<path d="M2 16l20-8-6 13-3-6z"/><path d="M13 15l3-3"/>';P.help='<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>';
+P.key='<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>';P.plane='<path d="M2 16l20-8-6 13-3-6z"/><path d="M13 15l3-3"/>';P.back='<path d="M15 18l-6-6 6-6"/>';P.help='<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>';
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}};
 function helpSecs(){
   const u=st.user,staff=!!u.inLeave,boss=staff&&reportsOf(u.u).length>0,hr=!!u.sup||!u.inLeave;
@@ -1186,18 +1249,26 @@ const FAQ=()=>[
   [L('还有问题？','Still stuck?'),L('WhatsApp HR 或你的主管。','WhatsApp HR or your approver.')]
 ];
 function vHelp(){
-  const back=inHR()?'admin':'home';
-  let h='<section class="stack"><div class="help-h"><button class="ghost" data-act="tab" data-tab="'+back+'" aria-label="'+L('返回','Back')+'">←</button><h1>'+L('使用说明','How to use MySavvy')+'</h1></div><p class="hint">'+L('点一个题目看步骤。','Tap a topic to see the steps.')+'</p>';
-  const secs=helpSecs();let bossHead=false;
-  h+='<div class="help-acc">'+secs.map((x,n)=>{
-    let pre='';if(x.boss&&!bossHead){bossHead=true;pre='<p class="help-sec">'+L('主管 / 管理','Managers and admin')+'</p>';}
-    return pre+'<details'+(n===0&&!st.helpOpen?' open':'')+'><summary><span class="help-i k-'+x.c+'">'+ic(x.i,20)+'</span><span>'+x.t+'</span></summary><ol class="help-steps">'+x.s.map(s=>'<li>'+s[0]+'</li>').join('')+'</ol>'+(x.tip?'<p class="help-tip">'+x.tip+'</p>':'')+(x.btn?'<button class="btn yes" data-act="pushOn" style="margin:0 16px 14px">🔔 '+L('开启通知','Turn on')+'</button>':'')+'</details>';}).join('')+'</div>';
-  h+='<p class="help-sec">'+L('常见问题','Common questions')+'</p><div class="help-acc">'+FAQ().map(f=>'<details><summary><span>'+f[0]+'</span></summary><p class="help-a">'+f[1]+'</p></details>').join('')+'</div>';
-  h+='<p class="help-sec">'+L('最近更新','Recent updates')+'</p><div class="help-acc">'+NEWS().map((n,k)=>'<details'+(k===0?' open':'')+'><summary><span>'+dLong(parse(n.v))+'</span></summary><ul class="news-list" style="padding:4px 16px 14px">'+n.items.map(i=>'<li><span>'+ic(i[0],22)+'</span><span><b>'+i[1]+'</b><p>'+i[2]+'</p></span></li>').join('')+'</ul></details>').join('')+'</div>';
-  if(INSTALL&&!IS_APP)h+='<button class="primary" data-act="install">'+L('安装 MySavvy app','Install the MySavvy app')+'</button>';
-  if(!inHR()&&st.user.inLeave)h+='<button class="ghost" data-act="tourAgain" style="align-self:flex-start">'+L('再看一次导览','Show the tour again')+'</button>';
+  const back=inHR()?'admin':'home',anim=!!st.helpAnim;st.helpAnim=false;
+  const secs=helpSecs(),base=secs.filter(x=>!x.boss),boss=secs.filter(x=>x.boss),pad=n=>(n<10?'0':'')+n;
+  let i=0;const I=()=>' style="--i:'+(i++)+'"';
+  const open=k=>st.helpOpenK===undefined?k==='g0':st.helpOpenK===k;
+  const topic=(x,n)=>'<details class="mj-item mj-in" name="mjg" data-k="g'+n+'"'+I()+(open('g'+n)?' open':'')+'><summary><span class="mj-no">'+pad(n+1)+'</span><span class="mj-ic">'+ic(x.i,18)+'</span><span class="mj-t">'+x.t+'</span><span class="mj-pm" aria-hidden="true"></span></summary><div class="mj-body"><ol class="mj-steps">'+x.s.map((s,k)=>'<li style="--s:'+k+'"><span class="mj-dot">'+(k+1)+'</span><p>'+s[0]+'</p></li>').join('')+'</ol>'+(x.tip?'<p class="mj-tip" style="--n:'+x.s.length+'"><b>'+L('提示','Note')+'</b><span>'+x.tip+'</span></p>':'')+(x.btn?'<button class="mj-btn" data-act="pushOn">'+L('开启通知','Turn on notifications')+'</button>':'')+'</div></details>';
+  let h='<section class="mj'+(anim?' anim':'')+'">';
+  h+='<div class="mj-top mj-in"'+I()+'><button class="mj-back" data-act="tab" data-tab="'+back+'" aria-label="'+L('返回','Back')+'">'+ic('back',18)+'</button><span class="mj-kick">MySavvy · Guide</span></div>';
+  h+='<header class="mj-head mj-in"'+I()+'><h1>'+L('使用说明','How to use')+'</h1><p>'+L('点一个题目，一步一步看。','Tap a topic. One step at a time.')+'</p><span class="mj-rule"></span></header>';
+  h+='<p class="mj-label mj-in"'+I()+'>'+L('基本','Basics')+'</p><div class="mj-list">'+base.map((x,n)=>topic(x,n)).join('')+'</div>';
+  if(boss.length)h+='<p class="mj-label mj-in"'+I()+'>'+L('主管 / 管理','Managers · Admin')+'</p><div class="mj-list">'+boss.map((x,n)=>topic(x,base.length+n)).join('')+'</div>';
+  h+='<p class="mj-label mj-in"'+I()+'>'+L('常见问题','Questions')+'</p><div class="mj-list">'+FAQ().map((f,n)=>'<details class="mj-item mj-in" name="mjg" data-k="q'+n+'"'+I()+(open('q'+n)?' open':'')+'><summary><span class="mj-q">Q</span><span class="mj-t">'+f[0]+'</span><span class="mj-pm" aria-hidden="true"></span></summary><p class="mj-a"><span>A</span>'+f[1]+'</p></details>').join('')+'</div>';
+  h+='<p class="mj-label mj-in"'+I()+'>'+L('最近更新','Updates')+'</p><div class="mj-list">'+NEWS().map((n,k)=>'<details class="mj-item mj-in" name="mjg" data-k="n'+k+'"'+I()+(open('n'+k)?' open':'')+'><summary><span class="mj-q">'+(k===0?'●':'○')+'</span><span class="mj-t mj-date">'+dLong(parse(n.v))+(k===0?'<span class="mj-new">NEW</span>':'')+'</span><span class="mj-pm" aria-hidden="true"></span></summary><div class="mj-body"><ul class="mj-news">'+n.items.map(x=>'<li>'+ic(x[0],18)+'<span><b>'+x[1]+'</b><p>'+x[2]+'</p></span></li>').join('')+'</ul></div></details>').join('')+'</div>';
+  h+='<div class="mj-foot mj-in"'+I()+'>';
+  if(INSTALL&&!IS_APP)h+='<button class="mj-btn" data-act="install" style="align-self:center">'+L('安装 MySavvy app','Install the MySavvy app')+'</button>';
+  if(!inHR()&&st.user.inLeave)h+='<button class="mj-link" data-act="tourAgain">'+L('再看一次导览','Show the tour again')+'</button>';
+  h+='<span class="mj-sign">Savvy Travel</span></div>';
   return h+'</section>';
 }
+/* remember which topic is open, so a refresh of the screen keeps it open */
+document.addEventListener('toggle',function(e){const d=e.target;if(!d.classList||!d.classList.contains('mj-item'))return;if(d.open)st.helpOpenK=d.dataset.k;else if(st.helpOpenK===d.dataset.k)st.helpOpenK=null;},true);
 /* first-login tour: 3 steps, shown once per person on this phone */
 let tourStep=-1,tourEl=null;
 const TOUR=()=>[
@@ -1208,6 +1279,8 @@ const TOUR=()=>[
 /* ---------- 新功能 alert: shown once per person after an update ----------
    EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
+  {v:'2026-12-12.3',items:[
+    ['help',L('新的使用说明','A simpler Help page'),L('「？使用说明」换了新样子：更干净、字更好读，点一个题目就一步一步展开。常见问题和最近更新也在同一页。','Help has a new, calmer look: easier to read, and each topic opens one step at a time. Questions and recent updates are on the same page.')]]},
   {v:'2026-12-12.2',items:[
     ['cal',L('明年的假用明年的天数','Next year\'s leave uses next year\'s days'),L('现在申请 2027 年的 Annual leave，会用 2027 年的天数来算，跨年的假（例如 28/12 到 4/1）会分开算进两年。','Annual leave in 2027 now uses your 2027 days. Leave over New Year (e.g. 28 Dec to 4 Jan) is split between the two years.')],
     ['key',L('帐号更安全','Safer sign-in'),L('PIN 一直输错，帐号会锁 24 小时并 email 通知你；按「忘记 PIN？」可以马上重设。重设 PIN 后，其他手机会自动登出。','After many wrong PINs the account locks for 24 hours and you get an email; Forgot your PIN? unlocks it at once. After a PIN reset, other phones are signed out.')]]},
@@ -1264,8 +1337,8 @@ function placeTour(scroll){
   }
   if(scroll)el.scrollIntoView({block:'center',behavior:'auto'});
   const r=el.getBoundingClientRect(),vh=window.innerHeight,pad=6;
-  const pop='<div class="tour-pop" style="'+(r.bottom+200<vh?'top:'+(r.bottom+pad+12)+'px':'bottom:'+Math.max(12,vh-r.top+pad+12)+'px')+'"><h2>'+t[1]+'</h2><p>'+t[2]+'</p><div class="tour-row"><span class="tour-dots">'+steps.map((_,i)=>'<i'+(i===tourStep?' class="on"':'')+'></i>').join('')+'</span><button class="tour-skip" data-tour="skip">'+L('跳过','Skip')+'</button><button class="primary tour-next" data-tour="next">'+(tourStep<steps.length-1?L('下一步','Next'):L('开始用','Got it'))+'</button></div></div>';
-  tourEl.setAttribute('aria-label',t[1]);
+  const pop='<div class="tour-pop" style="'+(r.bottom+200<vh?'top:'+(r.bottom+pad+12)+'px':'bottom:'+Math.max(12,vh-r.top+pad+12)+'px')+'"><span class="mj-kick">'+(tourStep+1)+' / '+steps.length+'</span><h2>'+t[1]+'</h2><p>'+t[2]+'</p><div class="tour-row"><span class="tour-dots">'+steps.map((_,i)=>'<i'+(i===tourStep?' class="on"':'')+'></i>').join('')+'</span><button class="tour-skip" data-tour="skip">'+L('跳过','Skip')+'</button><button class="tour-next" data-tour="next">'+(tourStep<steps.length-1?L('下一步','Next'):L('开始用','Got it'))+'</button></div></div>';
+  tourEl.setAttribute('aria-label',t[1]);tourEl.classList.toggle('anim',!!scroll);
   tourEl.innerHTML='<div class="tour-ring" style="left:'+(r.left-pad)+'px;top:'+(r.top-pad)+'px;width:'+(r.width+pad*2)+'px;height:'+(r.height+pad*2)+'px"></div>'+pop;
   const nx=tourEl.querySelector('.tour-next');if(nx)nx.focus({preventScroll:true});
 }
@@ -1278,7 +1351,7 @@ function render(){
   requestAnimationFrame(maybeTour);
   pinNav();
 }
-function go(tab){st.tab=tab;st.attU=null;st.attAnyway=false;st.rej=null;st.posting=false;st.delAsk=null;st.edit=null;st.editMsg='';if(tab==='apply'&&!st.form){st.form=newForm('annual');st.touched=false;}render();window.scrollTo(0,0);}
+function go(tab){if(tab==='help'&&st.tab!=='help'){st.helpAnim=true;st.helpOpenK=undefined;}st.tab=tab;st.attU=null;st.attAnyway=false;st.rej=null;st.posting=false;st.delAsk=null;st.edit=null;st.editMsg='';if(tab==='apply'&&!st.form){st.form=newForm('annual');st.touched=false;}render();window.scrollTo(0,0);}
 function afterSignIn(must){
   st.loginErr='';st.flash=null;st.form=null;st.done=null;st.hr=false;st.attU=null;st.attTeam=null;st.attErr='';
   st.cal=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);st.attM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
