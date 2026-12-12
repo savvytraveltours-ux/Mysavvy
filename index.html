@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-12.3">
+<meta name="mysavvy-build" content="2026-12-12.4">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -208,6 +208,13 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .ghost.on{border-color:var(--accent);color:var(--accent)}
 @media (max-width:470px){.top{gap:6px;padding:10px 12px 0}.top img{height:42px}.top .wm{font-size:17px;margin-left:0}.top .ghost{padding:6px 9px;font-size:13px;min-height:36px}.lang button{padding:6px 8px;font-size:12px}}
 @media (max-width:359px){.top.has-hr .wm{display:none}}
+/* header stays on one row: Sign out is an icon on the right on phones */
+.top{flex-wrap:nowrap}.top>*{flex-shrink:0}.top .sp{flex-shrink:1;min-width:0}
+.ghost.out{display:inline-flex;align-items:center;gap:5px}
+@media (max-width:600px){.ghost.out{width:40px;padding:0;justify-content:center}.ghost.out span{display:none}}
+@media (max-width:470px){.ghost.out{width:36px}}
+@media (max-width:480px){.top.has-hr .wm{display:none}}
+@media (max-width:359px){.top{gap:4px;padding-inline:8px}.top img{height:36px}.ghost.help span{display:none}}
 .perms{display:flex;flex-direction:column;gap:8px}
 .perm{display:flex;align-items:center;gap:12px;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px 14px;min-height:56px;width:100%}
 .perm b{display:block;font-size:16px} .perm small{color:var(--ink-2);font-size:14px}
@@ -1066,7 +1073,7 @@ function vRecords(){
 }
 function shell(){
   const u=st.user,isAdmin=inHR(),boss=!isAdmin&&reportsOf(u.u).length>0,n=boss?pendingFor(u.u).length:0;
-  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(st.tab!=='newpin'&&st.tab!=='profile'?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost" data-act="logout">'+L('登出','Sign out')+'</button></header>';
+  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(st.tab!=='newpin'&&st.tab!=='profile'?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost out" data-act="logout" aria-label="'+L('登出','Sign out')+'" title="'+L('登出','Sign out')+'">'+ic('logout',18)+'<span>'+L('登出','Sign out')+'</span></button></header>';
   const view={att:vAtt,home:vHome,apply:vApply,done:vDone,approve:vApprovals,cal:vCalendar,admin:vDash,staff:vStaff,records:vRecords,posts:vPosts,newpin:vNewPin,profile:vProfile,help:vHelp}[st.tab]();
   h+='<main class="wrap'+(isAdmin||st.tab==='att'?' wide':'')+'">'+(st.flash?'<div class="note '+st.flash.k+'" role="status">'+esc(st.flash.t)+'</div>':'')+view+'</main>';
   if(st.tab!=='newpin'&&st.tab!=='profile'){
@@ -1079,7 +1086,7 @@ function shell(){
 }
 const app=document.getElementById('app');
 /* ---------- 使用说明 (in-app user guide) + first-login tour ---------- */
-P.key='<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>';P.plane='<path d="M2 16l20-8-6 13-3-6z"/><path d="M13 15l3-3"/>';P.help='<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>';
+P.logout='<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>';P.key='<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>';P.plane='<path d="M2 16l20-8-6 13-3-6z"/><path d="M13 15l3-3"/>';P.help='<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>';
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}};
 /* Keep this short: only what a new person needs. Every step one line. */
 function helpSecs(){
