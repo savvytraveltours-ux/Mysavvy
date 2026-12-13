@@ -1,17 +1,17 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-12.3">
+<meta name="mysavvy-build" content="2026-12-13.1">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="shortcut icon" href="icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="theme-color" content="#9A110B">
+<meta name="theme-color" content="#F2F2F7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="MySavvy">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: a phone-app column. Greeting, one red balance card, three big "what happened" buttons, bottom tab bar. */
 :root{
@@ -347,6 +347,191 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:
 .tour-dots{flex:1;display:flex;gap:6px}.tour-dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.tour-dots i.on{background:var(--accent)}
 .tour-skip{background:none;border:0;color:var(--ink-2);font-weight:700;padding:10px;min-height:44px}
 .tour-next{width:auto;min-height:44px;padding:10px 18px}
+/* ===== Apple-style DRAFT (visual only: same content + functions) ===== */
+:root{
+  --bg:#F2F2F7; --surface:#FFFFFF; --surface-2:#F2F2F7; --ink:#1C1C1E; --ink-2:#6E6E73; --line:rgba(60,60,67,.16);
+  --accent:#B3130D; --accent-soft:#FDECEB; --btn:#B3130D; --btn-ink:#FFFFFF; --hero:#B3130D; --plate:#FFFFFF;
+  --annual:#0064D2; --annual-soft:#E5F0FF; --med:#8E3FC9; --med-soft:#F3E9FB; --emg:#C24E00; --emg-soft:#FFF0E0; --tour:#00758A; --tour-soft:#E0F4F7;
+  --ok:#248A3D; --ok-soft:#E6F6EA; --warn:#A05A00; --warn-soft:#FFF4DE; --bad:#D70015; --bad-soft:#FFE9EA;
+  --display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --sh:0 1px 2px rgba(0,0,0,.04),0 1px 12px rgba(0,0,0,.04);
+}
+body{-webkit-font-smoothing:antialiased;letter-spacing:-.01em;font-size:17px}
+h1,h2,h3{font-weight:700;letter-spacing:-.022em}
+h1{font-size:34px;line-height:1.15} h2{font-size:22px}
+:focus-visible{outline:3px solid rgba(179,19,13,.35);outline-offset:2px}
+
+/* navigation bar: one row, frosted glass, sticks to the top */
+.top{position:sticky;top:0;z-index:6;max-width:none;margin:0;padding:8px 16px;padding-top:calc(8px + env(safe-area-inset-top,0px));flex-wrap:nowrap;gap:8px;
+  background:rgba(242,242,247,.78);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid transparent}
+.top img{height:36px;border-radius:9px;padding:1px;box-shadow:var(--sh)}
+.top .wm{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.ghost{background:rgba(118,118,128,.12);border:0;border-radius:99px;color:var(--ink);font-weight:600;font-size:15px;min-height:36px;padding:7px 12px}
+.ghost:hover{color:var(--ink);background:rgba(118,118,128,.2)}
+.ghost.icon-only,.ghost.help{width:36px;height:36px;padding:0;display:inline-grid;place-items:center;flex:none}
+.ghost.help{background:rgba(118,118,128,.12);color:var(--accent)}
+.ghost.help:hover{color:var(--accent);filter:none}
+.ghost.help span{display:none}
+.ghost.icon-only{color:var(--ink-2)}
+.ghost.on{background:var(--accent);color:#fff}
+/* iOS segmented control */
+.lang{background:rgba(118,118,128,.12);border:0;border-radius:9px;padding:2px;gap:0}
+.lang button{border-radius:7px;min-height:32px;padding:5px 10px;font-weight:600;font-size:13px;color:var(--ink)}
+.lang button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+@media (max-width:470px){.top{padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top,0px))}.top img{height:34px}.top .ghost{padding:6px 10px;font-size:14px;min-height:34px}.top .ghost.icon-only,.top .ghost.help{width:34px;height:34px;padding:0}.lang button{padding:5px 8px;font-size:12px;min-height:30px}}
+
+.wrap{padding-block:8px 120px;gap:22px}
+.hint,.hello p{color:var(--ink-2)}
+.hello p{font-size:17px}
+
+/* tab bar: frosted glass */
+.nav{background:rgba(249,249,249,.82);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid rgba(0,0,0,.18)}
+.nav button{font-size:10.5px;font-weight:500;color:#8E8E93;padding:7px 4px 5px;gap:2px}
+.nav button .ic{width:25px;height:25px}
+.nav button[aria-current="page"]{color:var(--accent)}
+.badge{background:#FF3B30;font-size:12px;font-weight:600}
+
+/* login */
+.logo{border:0;border-radius:28px;box-shadow:0 8px 24px rgba(0,0,0,.08);width:120px}
+.login h1{font-size:34px;font-weight:700;letter-spacing:-.025em}
+.sub-name{letter-spacing:0;font-weight:500;font-size:15px}
+.field label,.lbl{font-size:15px;font-weight:600;color:var(--ink);padding-left:4px}
+.field input,.field textarea,.pick input{border:0;border-radius:12px;padding:13px 16px;font-size:17px;box-shadow:var(--sh);background:#fff}
+.field input:focus,.field textarea:focus,.pick input:focus{box-shadow:0 0 0 3px rgba(179,19,13,.22);outline:none}
+.primary{border-radius:14px;font-family:var(--body);font-weight:600;font-size:17px;min-height:52px;letter-spacing:-.01em}
+.primary:hover{filter:brightness(1.06)}
+.primary:active,.btn:active,.tile:active,.chip:active{opacity:.7}
+
+/* cards: white, no border, soft shadow, iOS radius */
+.tile,.rq,.ap,.sum,.post,.kpi,.panel,.clock,.formbox,.dayrow,.help-acc details,details.rules,.perm,.scroll{border:0;box-shadow:var(--sh);border-radius:18px}
+.tile{min-height:68px;padding:12px 14px;border-radius:16px}
+.tile:hover{border:0}
+.tile-i{width:42px;height:42px;border-radius:11px}
+.tile-t b{font-family:var(--body);font-weight:600;font-size:17px}
+.tile-t small{font-size:13px}
+.tile-a{font-size:22px;color:#C7C7CC}
+.tiles{gap:8px}
+.chip,.seg button,.pick-o button,.file,.empty,.demo{border-width:0;box-shadow:var(--sh)}
+.empty,.demo{border:1.5px dashed var(--line);box-shadow:none}
+.chip{border-radius:99px;font-weight:500;min-height:36px;padding:7px 14px;font-size:15px}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff}
+.pick .chips .chip[aria-pressed="true"]{background:var(--btn);color:#fff}
+/* hero balance: Wallet-style card */
+.hero{background:linear-gradient(145deg,#D0231B 0%,#9E0F09 100%);border-radius:22px;box-shadow:0 10px 30px rgba(158,15,9,.22)}
+.hero-n{font-family:var(--display);font-weight:700;letter-spacing:-.03em}
+.hero-l,.hero-f{font-weight:500}
+.dot{width:20px;height:20px;border-width:1.5px}
+.bal-row span{border:0;box-shadow:var(--sh);border-radius:99px;font-weight:600;font-size:13px;padding:6px 12px}
+.nudge{border-radius:16px;font-weight:600}
+.nudge b{font-family:var(--display);font-weight:700}
+.note{border-radius:14px}
+.pushc{border-radius:18px;background:#fff;box-shadow:var(--sh)}
+/* requests */
+.leaf{border-radius:12px;width:58px}
+.leaf b{font-family:var(--display);font-weight:700;font-size:26px}
+.leaf-top{font-weight:600}
+.rq-w{font-family:var(--body);font-weight:600;font-size:17px}
+.quote{background:var(--bg);border-radius:10px}
+.st{font-weight:600;font-size:14px}
+.link{color:var(--accent);text-decoration:none;font-weight:500;font-size:16px}
+.back{color:var(--accent);font-weight:500;font-size:17px}
+/* segmented choices (leave type, half day) */
+.seg{background:rgba(118,118,128,.12);padding:3px;border-radius:12px;gap:3px}
+.seg button{background:transparent;box-shadow:none;border-radius:9px;font-weight:500;font-size:15px;min-height:44px;padding:8px 4px}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
+.q > h2{font-size:20px}
+.q > h2 i{width:26px;height:26px;font-size:14px;font-weight:600;background:var(--accent)}
+.btn{border:0;border-radius:14px;font-family:var(--body);font-weight:600;font-size:17px;box-shadow:var(--sh);min-height:50px}
+.btn.yes{background:#34C759;color:#fff}
+.btn.no{background:#fff;color:#FF3B30}
+.av{font-family:var(--body);font-weight:600}
+.ap-d{font-family:var(--body);font-weight:700}
+/* calendar */
+.day{border:0;border-radius:10px;box-shadow:var(--sh)}
+.day.today{box-shadow:0 0 0 2px var(--accent)}
+.day.out{box-shadow:none;border:1px dashed var(--line)}
+.ev{border-radius:5px;font-weight:600}
+/* check-in */
+.clock{padding:18px;gap:12px}
+.clock-h h2{font-size:22px}
+.big{min-height:58px;font-size:19px;border-radius:14px}
+.big.outb{background:#1C1C1E}
+.punch{background:var(--bg);border-radius:12px}
+.punch b{font-family:var(--display);font-weight:700}
+.pick-q{font-family:var(--body);font-weight:600}
+.pick-o button{border-radius:14px;font-weight:600}
+.place{font-weight:600;font-size:13px}
+.place.p-unk{border:0}
+.dayrow{border-radius:14px}
+.dayrow .dd b{font-family:var(--display);font-weight:700}
+/* iOS switch */
+.sw{width:51px;height:31px;border:0;background:rgba(120,120,128,.16)}
+.sw::after{top:2px;left:2px;width:27px;height:27px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06)}
+.perm[aria-pressed="true"] .sw{background:#34C759}
+.perm[aria-pressed="true"] .sw::after{left:22px;background:#fff}
+.perm[aria-pressed="true"]{box-shadow:var(--sh)}
+/* guide */
+.help-acc details{border-radius:16px}
+.help-acc summary{font-weight:600}
+.help-acc summary::after{content:"›";font-size:24px;color:#C7C7CC;transition:transform .2s}
+.help-acc details[open] summary::after{content:"›";transform:rotate(90deg)}
+.help-i{border-radius:9px;width:32px;height:32px}
+.help-sec{text-transform:uppercase;font-weight:500;font-size:13px;letter-spacing:.01em;padding-left:4px}
+.help-steps li::before{font-weight:600}
+.help-tip{border-radius:12px}
+/* popups: iOS sheet look */
+.news{background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.news-box,.tour-pop{border-radius:22px}
+.news-list b{font-family:var(--body);font-weight:600}
+.busy span{border-radius:14px;font-weight:600}
+th{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}
+
+
+/* popups on phones: iOS bottom sheet */
+@media (max-width:560px){.news{align-items:flex-end;padding:0}.news-box{width:100%;max-height:88%;border-radius:22px 22px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.news-box::before{content:"";align-self:center;width:36px;height:5px;border-radius:3px;background:rgba(60,60,67,.3);margin:-8px 0 2px}}
+/* ---- Apple-style motion (iOS curves; off when the phone has Reduce Motion on) ---- */
+@media (prefers-reduced-motion:no-preference){
+  :root{--ios:cubic-bezier(.32,.72,0,1);--spring:cubic-bezier(.34,1.36,.64,1)}
+  @keyframes inFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes inPush{from{opacity:.4;transform:translateX(36%)}to{opacity:1;transform:none}}
+  @keyframes inPop{from{opacity:.4;transform:translateX(-24%)}to{opacity:1;transform:none}}
+  @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+  @keyframes dim{from{opacity:0}to{opacity:1}}
+  @keyframes pop{0%{opacity:0;transform:scale(.6)}100%{opacity:1;transform:none}}
+  @keyframes drop{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+  main.in-fade{animation:inFade .38s var(--ios) both}
+  main.in-push{animation:inPush .45s var(--ios) both}
+  main.in-pop{animation:inPop .45s var(--ios) both}
+  /* cards in a list arrive one after another */
+  main.in-fade .tiles>*,main.in-fade .list>*,main.in-fade .help-acc>*,main.in-push .help-acc>*{animation:inFade .45s var(--ios) both}
+  main .tiles>*:nth-child(2),main .list>*:nth-child(2),main .help-acc>*:nth-child(2){animation-delay:.04s}
+  main .tiles>*:nth-child(3),main .list>*:nth-child(3),main .help-acc>*:nth-child(3){animation-delay:.08s}
+  main .tiles>*:nth-child(4),main .list>*:nth-child(4),main .help-acc>*:nth-child(4){animation-delay:.12s}
+  main .tiles>*:nth-child(n+5),main .list>*:nth-child(n+5),main .help-acc>*:nth-child(n+5){animation-delay:.16s}
+  /* press: everything you tap shrinks a little, like iOS */
+  .primary,.btn,.tile,.chip,.ghost,.seg button,.lang button,.pick-o button,.rq,.nav button .ic,.nudge,.perm,.help-acc summary{transition:transform .25s var(--spring),background-color .25s var(--ios),color .25s var(--ios),box-shadow .25s var(--ios),opacity .2s}
+  .primary:active,.btn:active,.big:active{transform:scale(.96);opacity:1}
+  .tile:active,.pick-o button:active,.nudge:active,.perm:active{transform:scale(.97);opacity:1}
+  .ghost:active,.chip:active{transform:scale(.9);opacity:1}
+  .nav button:active .ic{transform:scale(.82)}
+  .nav button[aria-current="page"] .ic{animation:pop .35s var(--spring)}
+  /* segmented control: selected thumb springs in */
+  .seg button[aria-pressed="true"],.lang button[aria-pressed="true"]{animation:pop .3s var(--spring)}
+  /* check-in place picker + status messages drop in */
+  .pick,.note,.punch,.clash{animation:drop .35s var(--ios) both}
+  .pick-o button[aria-pressed="true"]{transform:scale(1.02)}
+  /* guide topics open smoothly */
+  .help-acc details[open]>*:not(summary),details.rules[open] ul{animation:drop .3s var(--ios) both}
+  /* popups: dim + bottom sheet slide-up */
+  .news{animation:dim .3s ease both}
+  .news-box{animation:sheetUp .5s var(--ios) both}
+  .tour-pop{animation:drop .4s var(--ios) both}
+  .busy{animation:dim .2s ease both}.busy span{animation:pop .35s var(--spring) both}
+  .done-i{animation:pop .5s var(--spring) both}
+  main.in-fade .hero{animation:inFade .5s var(--ios) both}
+}
 </style>
 </head><body>
 <div id="app"></div>
@@ -529,7 +714,7 @@ const dayWord=n=>L('天',n===1||n===0.5?'day':'days');
 const halfTxt=h=>h==='AM'?L('上午','morning'):L('下午','afternoon');
 const daysTxt=r=>r.half?L('半天（'+halfTxt(r.half)+'）','half a day ('+halfTxt(r.half)+')'):fmtN(r.days)+' '+dayWord(r.days);
 const rangeTxt=r=>r.start===r.end?dLong(parse(r.start)):dLong(parse(r.start))+' → '+dLong(parse(r.end));
-const P={bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',tick:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',cross:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>',bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',x:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',left:'<path d="M15 5l-7 7 7 7"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.6c2.6.2 4.2 1.9 4.6 4.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',news:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>'};
+const P={out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',tick:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',cross:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>',bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',x:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',left:'<path d="M15 5l-7 7 7 7"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.6c2.6.2 4.2 1.9 4.6 4.4"/>',list:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',news:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>'};
 const ic=(n,s)=>'<svg class="ic" viewBox="0 0 24 24" width="'+(s||24)+'" height="'+(s||24)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[n]+'</svg>';
 const TICON={annual:'sun',medical:'cross',emergency:'bolt',hospital:'cross',replacement:'cal',tour:'people'};
 function rel(ms){
@@ -1066,9 +1251,9 @@ function vRecords(){
 }
 function shell(){
   const u=st.user,isAdmin=inHR(),boss=!isAdmin&&reportsOf(u.u).length>0,n=boss?pendingFor(u.u).length:0;
-  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(st.tab!=='newpin'&&st.tab!=='profile'?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost" data-act="logout">'+L('登出','Sign out')+'</button></header>';
+  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(st.tab!=='newpin'&&st.tab!=='profile'?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost icon-only" data-act="logout" aria-label="'+L('登出','Sign out')+'" title="'+L('登出','Sign out')+'">'+ic('out',20)+'</button></header>';
   const view={att:vAtt,home:vHome,apply:vApply,done:vDone,approve:vApprovals,cal:vCalendar,admin:vDash,staff:vStaff,records:vRecords,posts:vPosts,newpin:vNewPin,profile:vProfile,help:vHelp}[st.tab]();
-  h+='<main class="wrap'+(isAdmin||st.tab==='att'?' wide':'')+'">'+(st.flash?'<div class="note '+st.flash.k+'" role="status">'+esc(st.flash.t)+'</div>':'')+view+'</main>';
+  h+='<main class="wrap'+(isAdmin||st.tab==='att'?' wide':'')+(st.anim?' in-'+st.anim:'')+'">'+(st.flash?'<div class="note '+st.flash.k+'" role="status">'+esc(st.flash.t)+'</div>':'')+view+'</main>';
   if(st.tab!=='newpin'&&st.tab!=='profile'){
     const nu=isAdmin||u.viewer?0:unread(u.u);
     const tabs=isAdmin?[['admin','home',L('总览','Overview')],['att','clock',L('打卡','Check-ins')],['cal','cal',L('日历','Calendar')],['staff','people',L('同事','Staff')],['records','list',L('记录','Records')]]:[['home','home',L('首页','Home')],['att','clock',L('打卡','Check-in')],['apply','plus',L('请假','Apply')]].concat(boss?[['approve','tick',L('批准','Approve')]]:[]).concat([['cal','cal',L('日历','Calendar')]]);
@@ -1158,6 +1343,8 @@ const TOUR=()=>[
 /* ---------- 新功能 alert: shown once per person after an update ----------
    EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) ONLY for important changes staff must know (Baba 2026-12-12: not every fix), add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
+  {v:'2026-12-13',items:[
+    ['home',L('MySavvy 换了新样子','MySavvy has a new look'),L('Apple 风格的新设计，功能都一样。要登出，按右上角最右边的 icon。','A new Apple-style design; everything works the same. To sign out, tap the icon at the top right.')]]},
   {v:'2026-12-12.2',items:[
     ['cal',L('明年的假用明年的天数','Next year\'s leave uses next year\'s days'),L('现在申请 2027 年的 Annual leave，会用 2027 年的天数来算，跨年的假（例如 28/12 到 4/1）会分开算进两年。','Annual leave in 2027 now uses your 2027 days. Leave over New Year (e.g. 28 Dec to 4 Jan) is split between the two years.')],
     ['key',L('帐号更安全','Safer sign-in'),L('PIN 一直输错，帐号会锁 24 小时并 email 通知你；按「忘记 PIN？」可以马上重设。重设 PIN 后，其他手机会自动登出。','After many wrong PINs the account locks for 24 hours and you get an email; Forgot your PIN? unlocks it at once. After a PIN reset, other phones are signed out.')]]},
@@ -1219,8 +1406,10 @@ function render(){
   if(!st.user&&tourStep>=0){tourStep=-1;if(tourEl){tourEl.remove();tourEl=null;}}
   requestAnimationFrame(maybeTour);
   pinNav();
+  st.anim='';
 }
-function go(tab){st.tab=tab;st.attU=null;st.attAnyway=false;st.rej=null;st.posting=false;st.delAsk=null;st.edit=null;st.editMsg='';if(tab==='apply'&&!st.form){st.form=newForm('annual');st.touched=false;}render();window.scrollTo(0,0);}
+const NAV_ORDER=['home','att','apply','approve','cal','admin','staff','records','posts'];
+function go(tab){const _f=st.tab;st.anim=(tab==='help'||tab==='done')?'push':(_f==='help'||_f==='done')?'pop':_f!==tab?'fade':'';st.tab=tab;st.attU=null;st.attAnyway=false;st.rej=null;st.posting=false;st.delAsk=null;st.edit=null;st.editMsg='';if(tab==='apply'&&!st.form){st.form=newForm('annual');st.touched=false;}render();window.scrollTo(0,0);}
 function afterSignIn(must){
   st.loginErr='';st.flash=null;st.form=null;st.done=null;st.hr=false;st.attU=null;st.attTeam=null;st.attErr='';
   st.cal=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);st.attM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
