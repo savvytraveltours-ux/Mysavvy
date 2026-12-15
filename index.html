@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-13.4">
+<meta name="mysavvy-build" content="2026-12-15.1">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -151,6 +151,10 @@ details.rules ul{margin:10px 0 2px;padding-left:20px;font-size:15px;color:var(--
 .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .row2 .field{min-width:0}
 .row2 input{padding-inline:10px;font-size:16px}
+/* iPhone Safari gives date boxes a fixed inner width, so "To" stuck out past the screen and the page slid sideways */
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;min-height:50px;text-align:center}
+input[type=date]::-webkit-date-and-time-value{text-align:center;margin:0}
+html,body{overflow-x:hidden;max-width:100%}
 @media (max-width:380px){.row2{grid-template-columns:1fr}}
 .file{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--surface);border:2px dashed var(--line);border-radius:16px;padding:16px}
 .file input{max-width:100%;font-size:15px}
@@ -965,7 +969,12 @@ async function confirmPunch(){
   st.pick=null;
   await act('punch',{pos:p.pos,choice:{at:p.at,why:why},kind:p.kind},function(r){st.attAnyway=false;
     if(r.dup){st.flash={k:'info',t:L('你今天 '+r.time+' 已经 check in 了（刚才那一次其实已经记录到）。','You already checked in today at '+r.time+' (your earlier tap was saved).')};return;}
-    st.flash={k:'ok',t:(r.kind==='in'?L('已 check in：','Checked in at '):L('已 check out：','Checked out at '))+r.time+' · '+where+L('。','.')};});
+    st.flash={k:'ok',t:(r.kind==='in'?L('已 check in：','Checked in at '):L('已 check out：','Checked out at '))+r.time+' · '+where+L('。','.')};
+    // put the new record on screen now; the background refresh replaces it with the Sheet's copy
+    const k=iso(TODAY),o=OFFICES.find(x=>x.id===p.at),d=p.pos?(p.at==='out'?Math.min.apply(null,OFFICES.map(x=>distM(p.pos,x))):o?distM(p.pos,o):null):null;
+    const rec=Object.assign({t:stampMs(k+' '+r.time),pos:p.pos||null,d:d==null?null:Math.round(d)},p.at==='out'?{place:'out',picked:true,note:why}:{place:p.at});
+    let a=attOf(st.user.u,k);
+    if(r.kind==='in'){if(!a)att.push({u:st.user.u,date:k,in:rec,out:null});}else if(a)a.out=rec;},true);
 }
 function dayList(uid,y,mo){
   const first=new Date(y,mo,1),last=new Date(y,mo+1,0);let h='<div class="days">',any=false;
@@ -1072,12 +1081,13 @@ function vHome(){
 function vApply(){
   const f=st.form,single=f.start===f.end;
   const quick=f.type==='annual'?[[iso(nextWork(EARLIEST)),L('最早可以选：','Earliest: ')+dShort(nextWork(EARLIEST))]]:f.type==='replacement'?[[iso(nextWork(addDays(TODAY,REPL_NOTICE))),L('最早可以选：','Earliest: ')+dShort(nextWork(addDays(TODAY,REPL_NOTICE)))]]:f.type==='tour'?[[iso(TODAY),L('今天','Today')],[iso(addDays(TODAY,1)),L('明天','Tomorrow')]]:[[iso(addDays(TODAY,-1)),L('昨天','Yesterday')],[iso(TODAY),L('今天','Today')],[iso(addDays(TODAY,1)),L('明天','Tomorrow')]];
+  const dMin=f.type==='annual'?iso(EARLIEST):f.type==='replacement'?iso(addDays(TODAY,REPL_NOTICE)):'';   // iPhone/Android calendars grey out earlier days
   let n=1;
   let h='<form id="applyForm" class="stack" style="gap:24px" novalidate><button type="button" class="back" data-act="back">'+ic('left',20)+L('返回','Back')+'</button>';
   if(f.editId)h+='<section class="hello"><h1>'+L('改日期','Change dates')+'</h1><p>'+TYPE[f.type]+L('。改好后会重新送给主管。','. It goes back to your approver after you save.')+'</p></section>';
   else h+='<div class="q"><h2><i>'+(n++)+'</i>'+L('请什么假？','What kind of leave?')+'</h2><div class="seg six">'+['annual','emergency','medical','hospital','replacement','tour'].map(t=>'<button type="button" data-act="type" data-type="'+t+'" aria-pressed="'+(f.type===t)+'">'+TSHORT(t)+'</button>').join('')+'</div></div>';
   h+='<div class="q"><h2><i>'+(n++)+'</i>'+L('哪一天？','Which day?')+'</h2><div class="chips">'+quick.map(q=>'<button type="button" class="chip" data-act="qd" data-d="'+q[0]+'" aria-pressed="'+(single&&f.start===q[0])+'">'+q[1]+'</button>').join('')+'</div>';
-  h+='<div class="row2"><div class="field"><label for="f-start">'+L('从','From')+'</label><input id="f-start" type="date" data-f="start" value="'+f.start+'"></div><div class="field"><label for="f-end">'+L('到','To')+'</label><input id="f-end" type="date" data-f="end" value="'+f.end+'"></div></div>';
+  h+='<div class="row2"><div class="field"><label for="f-start">'+L('从','From')+'</label><input id="f-start" type="date" data-f="start"'+(dMin?' min="'+dMin+'"':'')+' value="'+f.start+'"></div><div class="field"><label for="f-end">'+L('到','To')+'</label><input id="f-end" type="date" data-f="end" min="'+(f.start>dMin?f.start:dMin)+'" value="'+f.end+'"></div></div>';
   h+='<div class="seg" id="halfBox"'+(single&&f.type!=='tour'?'':' hidden')+'>'+[[null,L('全天','Full day')],['AM',L('只请上午','Morning only')],['PM',L('只请下午','Afternoon only')]].map(o=>'<button type="button" data-act="half" data-half="'+(o[0]||'')+'" aria-pressed="'+(f.half===o[0])+'">'+o[1]+'</button>').join('')+'</div></div>';
   if(needsDoc(f.type))h+='<div class="q"><h2><i>'+(n++)+'</i>'+(f.type==='hospital'?L('上传住院证明或 MC','Upload your hospital letter or MC'):L('上传 MC 照片','Upload your MC'))+'</h2>'+(f.hadDoc&&!f.mc?'<p class="hint">'+L('已经上传过了。要换的话再选一张。','Already uploaded. Pick a new one only to replace it.')+'</p>':'')+'<div class="file">'+(f.mc?'<b>'+esc(f.mc.name)+'</b><button type="button" class="ghost" data-act="mcClear">'+L('换一张','Replace')+'</button>':'<input id="f-mc" type="file" accept="image/*,application/pdf" aria-label="'+L('上传 MC','Upload MC')+'">')+'</div><p class="hint">'+L('照片存进公司的私人 Google Drive。只有 Baba、Hui Min、Nicholas 打得开，主管只知道你已经上传。','The photo is saved to the company\'s private Google Drive. Only Baba, Hui Min and Nicholas can open it; your manager only sees that you uploaded it.')+'</p></div>';
   h+='<div class="q"><h2><i>'+(n++)+'</i>'+(f.type==='emergency'?L('发生什么事？','What happened?'):f.type==='tour'?L('团名／目的地','Tour name or destination'):L('原因（可不填）','Reason (optional)'))+'</h2><div class="field"><textarea id="f-reason" data-f="reason" aria-label="'+L('原因','Reason')+'" placeholder="'+(f.type==='emergency'?L('例如：家里水管爆了','For example: a pipe burst at home'):f.type==='medical'?L('例如：发烧','For example: fever'):f.type==='tour'?L('例如：北海道 8 天 · JP1205','For example: Hokkaido 8D · JP1205'):L('例如：家庭旅行','For example: family trip'))+'">'+esc(f.reason)+'</textarea></div></div>';
@@ -1461,13 +1471,15 @@ const ERR={
   no_location:()=>L('读不到位置，请允许浏览器使用位置再试。','Could not read your location. Allow location in your browser and try again.')
 };
 const errText=r=>(ERR[r.err]?ERR[r.err](r):L('出错了，请再试一次。','Something went wrong. Please try again.'));
-async function act(action,body,onOk){
+async function act(action,body,onOk,quick){
   st.busy=true;render();
   try{
     const r=await api(action,body);
     if(r.err==='not_signed_in'){signedOut(L('请再登入一次。','Please sign in again.'));return null;}
     if(!r.ok){st.busy=false;st.flash={k:'bad',t:errText(r)};render();window.scrollTo(0,0);return r;}
     if(onOk)onOk(r);
+    // quick: the screen was already updated by onOk, so don't make the person wait for a second trip to the Sheet
+    if(quick&&!r.data){st.busy=false;render();reloadData().then(function(){const a=document.activeElement;if(!st.busy&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))render();}).catch(function(){});return r;}
     if(r.data)loadData(r.data);else{try{await reloadData();}catch(e){}}
     st.busy=false;render();return r;
   }catch(e){st.busy=false;st.flash={k:'bad',t:netErr()};render();return null;}
