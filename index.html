@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-15.2">
+<meta name="mysavvy-build" content="2026-12-15.3">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -542,6 +542,23 @@ th{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}
   .done-i{animation:pop .5s var(--spring) both}
   main.in-fade .hero{animation:inFade .5s var(--ios) both}
 }
+/* Feedback */
+.fb-seg button{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.2;padding:10px 4px}
+.fb-seg button small{font-size:12px;font-weight:400;opacity:.75}
+.fb-urg{align-self:flex-start;margin-top:10px}
+.fb-urg[aria-pressed="true"]{background:var(--bad-soft);color:var(--bad)}
+.fb-auto{display:flex;align-items:center;gap:6px}
+.fb-h{margin-top:8px}
+.fb-card .rq-b{padding-left:4px}
+.fb-id{font-weight:400;color:var(--ink-2);font-size:13px}
+.fb-card .quote{white-space:pre-wrap}
+.nudge.fbn{background:var(--surface);color:var(--ink);box-shadow:var(--sh);font-weight:600;font-size:15px}
+.nudge.fbn .fbn-i{flex:0 0 auto;color:var(--accent);display:flex}
+.nudge.fbn i{color:var(--accent)}
+.lang button{white-space:nowrap}
+@media (max-width:359px){.top{gap:5px;padding-left:10px;padding-right:10px}.lang button{padding:5px 7px}}
+.fb-pick{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--accent);cursor:pointer;width:100%}
+.fb-pick input{position:absolute;width:1px;height:1px;opacity:0}
 </style>
 </head><body>
 <div id="app"></div>
@@ -664,7 +681,7 @@ function saveToken(t){TOKEN=t||null;try{if(t)localStorage.setItem('mysavvy-token
    and tell the person to tap again. NET_SLOW tells the error message which one happened. */
 let NET_SLOW=false;
 async function api(action,body){
-  const big=!!(body&&body.leave&&body.leave.mc),ctl=window.AbortController?new AbortController():null;
+  const big=!!(body&&((body.leave&&body.leave.mc)||(body.fb&&body.fb.shot))),ctl=window.AbortController?new AbortController():null;
   const tm=ctl?setTimeout(function(){ctl.abort();},big?90000:40000):null;
   NET_SLOW=false;
   try{
@@ -1071,6 +1088,7 @@ function vHome(){
   if(n)h+='<button class="nudge" data-act="tab" data-tab="approve"><b class="num">'+n+'</b><span>'+L('张申请在等你批准','request'+(n===1?' is':'s are')+' waiting for you')+'</span><i>'+L('去看看 →','Review →')+'</i></button>';
   const nu=unread(u.u);
   if(nu)h+='<button class="nudge news" data-act="tab" data-tab="posts"><b class="num">'+nu+'</b><span>'+L('则新公告','new announcement'+(nu===1?'':'s'))+'</span><i>'+L('去看看 →','Read →')+'</i></button>';
+  if(iso(TODAY)<'2027-01-01')h+='<button class="nudge fbn" data-act="fb"><span class="fbn-i">'+ic('chat',24)+'</span><span>'+L('MySavvy 测试期（到 31 Dec）：发现问题或有建议？','MySavvy is in testing until 31 Dec. Found a problem or have an idea?')+'</span><i>'+L('告诉我们 →','Tell us →')+'</i></button>';
   h+=pushCard();
   h+=clockCard();
   h+='<section class="hero"><p class="hero-l">'+L('你的 Annual leave 还有','Annual leave you have left')+'</p><div class="hero-n num">'+fmtN(us.remain)+'<small>'+dayWord(us.remain)+'</small></div>'+dots(us)+'<p class="hero-f num">'+L('全年 '+fmtN(us.ent)+' 天 · 已用 '+fmtN(us.used)+' 天',fmtN(us.ent)+' days a year · '+fmtN(us.used)+' used')+(us.pend?L(' · '+fmtN(us.pend)+' 天等批准中',' · '+fmtN(us.pend)+' waiting for approval'):'')+'</p></section>';
@@ -1269,8 +1287,8 @@ function vRecords(){
 }
 function shell(){
   const u=st.user,isAdmin=inHR(),boss=!isAdmin&&reportsOf(u.u).length>0,n=boss?pendingFor(u.u).length:0;
-  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(st.tab!=='newpin'&&st.tab!=='profile'?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost icon-only" data-act="logout" aria-label="'+L('登出','Sign out')+'" title="'+L('登出','Sign out')+'">'+ic('out',20)+'</button></header>';
-  const view={att:vAtt,home:vHome,apply:vApply,done:vDone,approve:vApprovals,cal:vCalendar,admin:vDash,staff:vStaff,records:vRecords,posts:vPosts,newpin:vNewPin,profile:vProfile,help:vHelp}[st.tab]();
+  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(st.tab!=='newpin'&&st.tab!=='profile'?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button><button class="ghost icon-only fbb" data-act="fb" aria-label="'+L('Feedback：报告问题或给建议','Feedback: report a problem or give an idea')+'" title="Feedback">'+ic('chat',20)+'</button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost icon-only" data-act="logout" aria-label="'+L('登出','Sign out')+'" title="'+L('登出','Sign out')+'">'+ic('out',20)+'</button></header>';
+  const view={att:vAtt,home:vHome,apply:vApply,done:vDone,approve:vApprovals,cal:vCalendar,admin:vDash,staff:vStaff,records:vRecords,posts:vPosts,newpin:vNewPin,profile:vProfile,help:vHelp,feedback:vFeedback}[st.tab]();
   h+='<main class="wrap'+(isAdmin||st.tab==='att'?' wide':'')+(st.anim?' in-'+st.anim:'')+'">'+(st.flash?'<div class="note '+st.flash.k+'" role="status">'+esc(st.flash.t)+'</div>':'')+view+'</main>';
   if(st.tab!=='newpin'&&st.tab!=='profile'){
     const nu=isAdmin||u.viewer?0:unread(u.u);
@@ -1282,7 +1300,7 @@ function shell(){
 }
 const app=document.getElementById('app');
 /* ---------- 使用说明 (in-app user guide) + first-login tour ---------- */
-P.key='<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>';P.plane='<path d="M2 16l20-8-6 13-3-6z"/><path d="M13 15l3-3"/>';P.help='<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>';
+P.chat='<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/>';P.cam='<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>';P.key='<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>';P.plane='<path d="M2 16l20-8-6 13-3-6z"/><path d="M13 15l3-3"/>';P.help='<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>';
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}};
 /* Keep this short: only what a new person needs. Every step one line. */
 function helpSecs(){
@@ -1336,7 +1354,7 @@ const FAQ=()=>[
   [L('Check in 读不到位置？','Location not working at check-in?'),L('照画面上的步骤打开位置权限。读不到也可以打卡，会记录时间和你选的地点。','Follow the steps on screen to allow location. You can still check in; the time and place you chose are recorded.')],
   [L('收不到通知？','Not getting notifications?'),L('iPhone 要从主画面的 MySavvy icon 打开。去手机设定 → 通知，确定 MySavvy 是允许的。','On iPhone, open MySavvy from the home-screen icon. In phone Settings → Notifications, allow MySavvy.')],
   [L('PIN 输错被锁？','Locked out after wrong PINs?'),L('在登入页按「忘记 PIN？」马上重设。收不到 email 就找 Baba、Hui Min 或 Nicholas。','Tap Forgot your PIN? on the sign-in page to reset it now. No email? Ask Baba, Hui Min or Nicholas.')],
-  [L('还有问题？','Still stuck?'),L('WhatsApp HR 或你的主管。','WhatsApp HR or your approver.')]
+  [L('还有问题？发现 bug？','Still stuck? Found a bug?'),L('按右上角的 💬 Feedback 告诉我们（可以附截图），或 WhatsApp HR / 你的主管。','Tap the 💬 Feedback button at the top right (you can add a screenshot), or WhatsApp HR or your approver.')]
 ];
 function vHelp(){
   const back=inHR()?'admin':'home';
@@ -1351,6 +1369,39 @@ function vHelp(){
   if(!inHR()&&st.user.inLeave)h+='<button class="ghost" data-act="tourAgain" style="align-self:flex-start">'+L('再看一次导览','Show the tour again')+'</button>';
   return h+'</section>';
 }
+/* ---------- 💬 Feedback (beta 2026-12-15 → 31 Dec): staff report bugs / ideas; saved to Sheet tab「Feedback」 ----------
+   Device, page and build are added automatically so the person doesn't have to explain them. */
+function fbDev(){
+  const ua=navigator.userAgent;let os='',br='';
+  let m=/iPhone OS (\d+[_\d]*)/.exec(ua)||/CPU OS (\d+[_\d]*)/.exec(ua);
+  if(m)os=(/iPad/.test(ua)?'iPad':'iPhone')+' iOS '+m[1].replace(/_/g,'.');
+  else if((m=/Android ([\d.]+)(?:;[^;)]*)*; ([^;)]+?)(?: Build|\))/.exec(ua)))os='Android '+m[1]+' '+m[2];
+  else if((m=/Android ([\d.]+)/.exec(ua)))os='Android '+m[1];
+  else os=/Windows/.test(ua)?'Windows':/Mac OS X/.test(ua)?'Mac':'Other';
+  br=/HuaweiBrowser\/([\d]+)/.test(ua)?'Huawei Browser':/SamsungBrowser\/(\d+)/.test(ua)?'Samsung Internet':/EdgA?\/(\d+)/.test(ua)?'Edge':/CriOS\/(\d+)|Chrome\/(\d+)/.test(ua)?'Chrome':/FxiOS|Firefox/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'?';
+  m=/(?:CriOS|Chrome|Version|Firefox|FxiOS|SamsungBrowser|HuaweiBrowser|EdgA?)\/(\d+)/.exec(ua);if(m)br+=' '+m[1];
+  const inapp=/FBAN|FBAV|Instagram|WhatsApp|MicroMessenger|Line\//.test(ua)?' in-app':'';
+  return (os+' · '+br+inapp+' · '+(IS_APP?'app':'browser')+' · '+screen.width+'x'+screen.height+' · '+lang).slice(0,200);
+}
+function fbKeep(){const t=document.getElementById('fb-text');if(t&&st.fb)st.fb.text=t.value;}
+const FB_CAT=()=>[['bug','🐞 Bug',L('东西坏了 / 不对','Something is broken')],['idea','💡 '+L('建议','Idea'),L('想要什么改进','Something to improve')],['help','❓ '+L('不会用','Help'),L('不知道怎样用','Not sure how to use it')]];
+const FB_ST=s=>({'新':['pending',L('收到了','Received')],'处理中':['pending',L('处理中','Working on it')],'已修好':['approved',L('已修好','Fixed')],'不处理':['cancelled',L('已回复','Answered')]})[s]||['pending',L('收到了','Received')];
+function vFeedback(){
+  const f=st.fb||(st.fb={cat:'bug',urgent:false,text:'',shot:null,from:'home',err:''}),mine=(SHEET_DATA&&SHEET_DATA.fb)||[];
+  let h='<section class="stack"><div class="help-h"><button class="ghost" data-act="fbBack" aria-label="'+L('返回','Back')+'">←</button><h1>Feedback</h1></div><p class="hint">'+L('MySavvy 测试期到 31 Dec。发现问题、有建议、不会用，都可以在这里告诉我们。','MySavvy is in testing until 31 Dec. Tell us about problems, ideas, or anything you are not sure how to do.')+'</p>';
+  h+='<form id="fbForm" class="stack" novalidate>';
+  h+='<div class="q"><h2><i>1</i>'+L('是什么？','What is it about?')+'</h2><div class="seg fb-seg">'+FB_CAT().map(c=>'<button type="button" data-act="fbCat" data-v="'+c[0]+'" aria-pressed="'+(f.cat===c[0])+'"><b>'+c[1]+'</b><small>'+c[2]+'</small></button>').join('')+'</div>';
+  if(f.cat==='bug')h+='<button type="button" class="chip fb-urg" data-act="fbUrgent" aria-pressed="'+f.urgent+'">'+(f.urgent?'✓ ':'')+L('很急：我现在不能打卡 / 不能请假','Urgent: I cannot check in or apply for leave right now')+'</button>';
+  h+='</div>';
+  h+='<div class="q"><h2><i>2</i>'+(f.cat==='idea'?L('你的建议','Your idea'):f.cat==='help'?L('你想做什么？','What are you trying to do?'):L('发生什么事？','What happened?'))+'</h2><div class="field"><textarea id="fb-text" maxlength="2000" aria-label="'+L('内容','Details')+'" placeholder="'+(f.cat==='idea'?L('例如：希望可以看到同事的生日','For example: show colleagues\' birthdays'):f.cat==='help'?L('例如：怎样改已经批准的假？','For example: how do I change leave that is already approved?'):L('例如：按 Check in 之后一直转圈，等了 1 分钟','For example: after tapping Check in it kept loading for a minute'))+'">'+esc(f.text)+'</textarea></div></div>';
+  h+='<div class="q"><h2><i>3</i>'+L('截图（可不附）','Screenshot (optional)')+'</h2><div class="file">'+(f.shot?'<b>'+esc(f.shot.name)+'</b><button type="button" class="ghost" data-act="fbShotClear">'+L('拿掉','Remove')+'</button>':'<label class="fb-pick">'+ic('cam',22)+L('选一张截图','Choose a screenshot')+'<input id="fb-shot" type="file" accept="image/*" aria-label="'+L('附截图','Add a screenshot')+'"></label>')+'</div></div>';
+  h+='<p class="hint fb-auto">'+ic('help',16)+' '+L('会自动附上：你在哪一页、手机型号、MySavvy 版本。','We add automatically: the page you were on, your phone model and the MySavvy version.')+'</p>';
+  if(f.err)h+='<div class="note bad" role="alert">'+esc(f.err)+'</div>';
+  h+='<button class="primary" type="submit"'+(st.busy?' disabled':'')+'>'+L('发送','Send')+'</button></form>';
+  h+='<h2 class="fb-h">'+L('我的 feedback','My feedback')+'</h2><div class="list">'+(mine.length?mine.map(x=>{const s=FB_ST(x.status),c=FB_CAT().find(k=>k[0]===x.cat)||FB_CAT()[0];
+    return '<article class="rq fb-card"><div class="rq-b"><div class="rq-t">'+c[1]+' <small class="fb-id">'+esc(x.id)+' · '+esc(x.at)+'</small></div><div class="quote">'+esc(x.text)+'</div><span class="st st-'+s[0]+'">'+ic(s[0]==='approved'?'check':s[0]==='cancelled'?'chat':'clock',20)+s[1]+'</span>'+(x.reply?'<div class="rq-d">'+L('回复：','Reply: ')+esc(x.reply)+'</div>':'')+'</div></article>';}).join(''):'<div class="empty">'+L('你还没有发过 feedback。','You have not sent any feedback yet.')+'</div>')+'</div>';
+  return h+'</section>';
+}
 /* first-login tour: 3 steps, shown once per person on this phone */
 let tourStep=-1,tourEl=null;
 const TOUR=()=>[
@@ -1361,6 +1412,8 @@ const TOUR=()=>[
 /* ---------- 新功能 alert: shown once per person after an update ----------
    EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) ONLY for important changes staff must know (Baba 2026-12-12: not every fix), add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
+  {v:'2026-12-15',items:[
+    ['chat',L('发现问题？按 💬 Feedback','Found a problem? Tap 💬 Feedback'),L('MySavvy 测试期到 31 Dec。右上角的 💬 可以报告 bug、给建议，也可以附截图。你可以看到处理进度，修好了会通知你。','MySavvy is in testing until 31 Dec. Tap 💬 at the top right to report a bug or share an idea, with a screenshot if you like. You can follow its progress and we will let you know when it is fixed.')]]},
   {v:'2026-12-13',items:[
     ['home',L('MySavvy 换了新样子','MySavvy has a new look'),L('Apple 风格的新设计，功能都一样。要登出，按右上角最右边的 icon。','A new Apple-style design; everything works the same. To sign out, tap the icon at the top right.')]]},
   {v:'2026-12-12.2',items:[
@@ -1427,11 +1480,11 @@ function render(){
   st.anim='';
 }
 const NAV_ORDER=['home','att','apply','approve','cal','admin','staff','records','posts'];
-function go(tab){const _f=st.tab;st.anim=(tab==='help'||tab==='done')?'push':(_f==='help'||_f==='done')?'pop':_f!==tab?'fade':'';st.tab=tab;st.attU=null;st.attAnyway=false;st.rej=null;st.posting=false;st.delAsk=null;st.edit=null;st.editMsg='';if(tab==='apply'&&!st.form){st.form=newForm('annual');st.touched=false;}render();window.scrollTo(0,0);}
+function go(tab){const _f=st.tab;st.anim=(tab==='help'||tab==='done'||tab==='feedback')?'push':(_f==='help'||_f==='done'||_f==='feedback')?'pop':_f!==tab?'fade':'';st.tab=tab;st.attU=null;st.attAnyway=false;st.rej=null;st.posting=false;st.delAsk=null;st.edit=null;st.editMsg='';if(tab==='apply'&&!st.form){st.form=newForm('annual');st.touched=false;}render();window.scrollTo(0,0);}
 function afterSignIn(must){
   st.loginErr='';st.flash=null;st.form=null;st.done=null;st.hr=false;st.attU=null;st.attTeam=null;st.attErr='';
   st.cal=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);st.attM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
-  st.forgot=null;st.prof=null;
+  st.forgot=null;st.prof=null;st.fb=null;
   go(must?'newpin':st.needProf?'profile':!st.user.inLeave?'admin':'home');
   if(!must&&!st.needProf)setTimeout(pushCheck,1500);
 }
@@ -1585,6 +1638,15 @@ document.addEventListener('submit',async function(e){
       afterSignIn(false);if(!st.needProf)st.flash={k:'ok',t:L('新 PIN 已经储存，下次用它登入。','Your new PIN is saved. Use it next time you sign in.')};render();
     }catch(err){st.busy=false;render();const er2=document.getElementById('pinErr');er2.textContent=L('连不上 MySavvy，请再试。','Cannot reach MySavvy. Try again.');er2.hidden=false;}
   }
+  if(e.target.id==='fbForm'){
+    fbKeep();const f=st.fb,txt=(f.text||'').trim();
+    if(txt.length<3){f.err=L('请写一下发生什么事 / 你的建议。','Tell us what happened or what your idea is.');render();const t=document.getElementById('fb-text');if(t)t.focus();return;}
+    let shot=null;
+    if(f.shot){try{shot=await fileToB64(f.shot.file);}catch(err){f.err=L('截图读不到，请换一张或不要附。','We could not read that screenshot. Pick another or leave it out.');render();return;}}
+    const body={fb:{cat:f.cat,urgent:f.urgent,text:txt.slice(0,2000),page:f.from||'',dev:fbDev(),build:BUILD,shot:shot}};
+    await act('feedback',body,function(r){st.fb={cat:'bug',urgent:false,text:'',shot:null,from:f.from,err:''};st.flash={k:'ok',t:L('收到了，谢谢你！编号 '+r.id+'。处理好了会通知你。','Got it, thank you! Reference '+r.id+'. We will let you know when it is done.')};window.scrollTo(0,0);});
+    return;
+  }
   if(e.target.id==='applyForm'){
     st.touched=true;const c=check();
     if(c.errors.length){refreshSum();document.getElementById('sum').scrollIntoView({block:'center'});return;}
@@ -1614,6 +1676,11 @@ document.addEventListener('click',function(e){
   else if(a==='hr'){st.hr=!st.hr;st.flash=null;st.pinMsg='';go(st.hr?'admin':'home');}
   else if(a==='tab'){st.flash=null;st.done=null;go(b.dataset.tab);}
   else if(a==='help'){st.flash=null;st.done=null;go('help');}
+  else if(a==='fb'){if(st.tab!=='feedback'){st.fb={cat:'bug',urgent:false,text:'',shot:null,from:(st.hr?'HR/':'')+st.tab,err:''};}st.flash=null;st.done=null;go('feedback');}
+  else if(a==='fbCat'&&st.fb){fbKeep();st.fb.cat=b.dataset.v;if(st.fb.cat!=='bug')st.fb.urgent=false;st.fb.err='';render();}
+  else if(a==='fbUrgent'&&st.fb){fbKeep();st.fb.urgent=!st.fb.urgent;render();}
+  else if(a==='fbShotClear'&&st.fb){fbKeep();st.fb.shot=null;render();}
+  else if(a==='fbBack'){st.flash=null;go(st.fb&&st.fb.from&&!/^HR\//.test(st.fb.from)&&st.fb.from!=='feedback'&&st.fb.from!=='done'?st.fb.from:inHR()?'admin':'home');}
   else if(a==='tourAgain'){if(st.user)try{localStorage.removeItem('mysavvy-tour-'+st.user.u);}catch(err){}st.flash=null;go('home');}
   else if(a==='start'){st.flash=null;st.form=newForm(b.dataset.type);st.touched=false;go('apply');}
   else if(a==='back'||a==='doneHome'){st.done=null;st.form=null;go('home');}
@@ -1670,6 +1737,7 @@ document.addEventListener('input',function(e){
   refreshSum();
 });
 document.addEventListener('change',function(e){
+  if(e.target.id==='fb-shot'&&e.target.files&&e.target.files[0]&&st.fb){fbKeep();const fl=e.target.files[0];st.fb.shot={name:fl.name,file:fl};st.fb.err='';render();return;}
   if(e.target.id==='f-mc'&&e.target.files&&e.target.files[0]){const fl=e.target.files[0];st.form.mc={name:fl.name,file:fl};st.touched=true;render();}
 });
 render();
@@ -1686,7 +1754,7 @@ render();
    (and see the 「MySavvy 更新了」 alert). BUILD is read from the mysavvy-build meta tag at the top; bump that tag on every upload. */
 const BUILD=(document.querySelector('meta[name="mysavvy-build"]')||{}).content||'';let lastVerCheck=Date.now();
 function checkNewVersion(){
-  if(Date.now()-lastVerCheck<5*60000||st.busy||st.tab==='apply'||st.tab==='newpin'||st.tab==='profile'||st.pick)return;
+  if(Date.now()-lastVerCheck<5*60000||st.busy||st.tab==='apply'||st.tab==='feedback'||st.tab==='newpin'||st.tab==='profile'||st.pick)return;
   lastVerCheck=Date.now();
   fetch('./index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
     const m=/name="mysavvy-build" content="([^"]+)"/.exec(t);
