@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-15.3">
+<meta name="mysavvy-build" content="2026-12-15.4">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -717,7 +717,7 @@ function loadData(d){
     mc:r.mc&&!/^cal:/.test(r.mc)?{name:'MC',url:/^https:\/\//.test(r.mc)?r.mc:''}:null,status:r.status,by:r.by||null,note:r.note||'',at:stampMs(r.at)||0,dAt:stampMs(r.dAt),cAt:r.status==='cancelled'?stampMs(r.dAt):null})).filter(r=>byU[r.u]);
   att=d.att.filter(a=>byU[a.u]).map(a=>({u:a.u,date:a.date,in:Object.assign({t:stampMs(a.date+' '+a.in.time)},placeFromSheet(a.in)),out:a.out?Object.assign({t:stampMs(a.date+' '+a.out.time)},placeFromSheet(a.out)):null}));
   st.user=byU[d.me.u]||null;
-  st.needProf=!d.me.prof;st.myEmail=d.me.email||'';
+  st.needProf=!d.me.prof;st.myEmail=d.me.email||'';st.needPdpa=String(d.me.pdpa||'').indexOf(PDPA_VER)!==0;st.pdpaAt=String(d.me.pdpa||'').replace(/^v\d+\s*·?\s*/,'');
 }
 
 /* ---------- state + words ---------- */
@@ -962,6 +962,7 @@ function pickHTML(){
     h+='<input id="pick-note" maxlength="80" placeholder="'+L('备注，例如客户名字（可以不写）','Note, e.g. client name (optional)')+'" value="'+esc(p.note||'')+'">';
   }
   if(p.err)h+='<div class="note warn" role="status">'+esc(p.err)+'</div>';
+  h+='<p class="hint" style="margin:0;font-size:12px">'+L('📍 位置只在你按 check in / check out 这一刻记录。','📍 Your location is saved only at the moment you check in / check out.')+'</p>';
   if(!p.pos)h+='<div class="note warn" style="flex-direction:column;align-items:stretch;gap:6px"><span>'+locHelp(p.why)+'</span><span>'+L('不开也可以打卡，只会记录时间和你选的地点。','You can still check in; only the time and your choice are recorded.')+'</span>'+(p.why!=='denied'?'<button class="link" data-act="punch">'+L('↻ 再读一次位置','↻ Try location again')+'</button>':'')+'</div>';
   else if(p.pos.acc>500)h+='<p class="hint" style="margin:0">'+L('手机给的位置不准（误差约 '+kmTxt(p.pos.acc)+'）。','Your phone gave a rough location (about '+kmTxt(p.pos.acc)+' off).')+(IS_IOS?L(' iPhone 请到 设定 → 隐私与安全 → 定位服务 → Safari 网站，打开「精确位置」。',' On iPhone: Settings → Privacy & Security → Location Services → Safari Websites, turn on Precise Location.'):L(' 请打开手机的「位置 / GPS」和「精确位置」。',' Turn on Location / GPS and precise location on your phone.'))+'</p>';
   h+='<button class="primary big'+(isIn?'':' outb')+'" data-act="pickGo"'+(st.busy?' disabled':'')+'>'+ic('clock',26)+(isIn?'Check in':'Check out')+'</button>';
@@ -1277,6 +1278,57 @@ function vProfile(){
     '<button class="primary" type="submit"'+(st.busy?' disabled':'')+'>'+(st.busy?L('储存中…','Saving…'):L('确认','Confirm'))+'</button>'+
     '<button class="link" type="button" data-act="profBack" style="align-self:center">'+L('没收到？重发 / 改 email','Did not get it? Resend or change email')+'</button></form>';
 }
+/* ---------- 🔒 PDPA personal data notice (Baba approved 2026-12-15) ----------
+   Shown once after sign-in (after PIN + profile); the tap is saved in 同事 column S「PDPA 已读」.
+   Change the wording → bump PDPA_VER so everyone acknowledges again. PDPA s.7(3): BM + English required; 中文 for staff. */
+const PDPA_VER='v1';
+const HR_MAIL='savvytravel.career@gmail.com';
+function gated(){return st.tab==='newpin'||st.tab==='profile'||(st.tab==='pdpa'&&st.needPdpa);}
+function pdpaText(lg){
+  const m='<a href="mailto:'+HR_MAIL+'">'+HR_MAIL+'</a>';
+  if(lg==='zh')return {t:'个人资料通知',i:'Savvy Travel & Tours（"公司"）用 MySavvy 管理请假和上下班记录。根据《2010 年个人资料保护法》（PDPA），请先读这份通知。',s:[
+    ['我们收集什么','<ul><li>基本资料：名字、username、团队、职位、批假人、入职日期、email、电话（WhatsApp）。</li><li>请假记录：种类、日期、原因、批准状态；MC / 住院单据。</li><li>打卡记录：时间、你选的办公室或"外出"及原因，以及<b>按下 check in / check out 那一刻</b>手机的 GPS 位置。MySavvy <b>不会</b>在其他时间追踪你的位置。</li><li>Feedback：你写的内容、截图或录屏，和手机型号 / 浏览器。</li><li>推送通知用的设备代码（如果你开启通知）。</li></ul>'],
+    ['用来做什么','处理请假和假期余额、记录出勤（只作记录）、发通知（email / WhatsApp / 推送）、月报、改进 MySavvy，以及遵守劳工法规（例如 1955 年劳工法令）。'],
+    ['谁能看到','<ul><li>你自己：你的全部记录。</li><li>你的批假人：你的请假和打卡记录。</li><li>HR 和管理层（Baba、Hui Min、Nicholas）：全部同事的记录。</li></ul>MC / 住院单据存在公司私人的 Google Drive 资料夹，只有 HR 和管理层能打开。资料存在公司的 Google Workspace 和 Google Firebase（推送通知）。我们不会把你的资料卖给或交给第三方，法律要求的情况除外。'],
+    ['保存多久','在职期间一直保存；离职后，请假和打卡记录保存 7 年，之后删除。Feedback 截图 / 录屏在问题处理完 1 年后删除。'],
+    ['你的权利','你可以要求查看或更正你的资料，或对资料的使用提出问题：请 email HR '+m+'。'],
+    ['一定要提供吗？','请假和打卡是工作的一部分，所以基本资料、请假和打卡记录是必须的。不开 GPS 也可以打卡，只是记录会显示"没有 GPS"。']],b:'我已阅读并明白'};
+  if(lg==='ms')return {t:'Notis Data Peribadi',i:'Savvy Travel & Tours ("Syarikat") menggunakan MySavvy untuk mengurus rekod cuti dan kehadiran. Selaras dengan Akta Perlindungan Data Peribadi 2010 (PDPA), sila baca notis ini.',s:[
+    ['Data yang dikumpul','<ul><li>Profil: nama, nama pengguna, pasukan, jawatan, pelulus, tarikh mula bekerja, e-mel, telefon (WhatsApp).</li><li>Rekod cuti: jenis, tarikh, sebab, status kelulusan; dokumen MC / hospital.</li><li>Rekod kehadiran: masa, pejabat atau "Di luar pejabat" dan sebabnya, serta lokasi GPS telefon <b>hanya ketika anda menekan check in / check out</b>. MySavvy <b>tidak</b> menjejak lokasi anda pada masa lain.</li><li>Maklum balas: teks, tangkapan atau rakaman skrin, model telefon / pelayar.</li><li>Kod peranti untuk notifikasi (jika diaktifkan).</li></ul>'],
+    ['Tujuan','Memproses cuti dan baki cuti, merekod kehadiran (rekod sahaja), menghantar notifikasi (e-mel / WhatsApp / push), laporan bulanan, menambah baik MySavvy, dan mematuhi undang-undang buruh (cth. Akta Kerja 1955).'],
+    ['Siapa boleh lihat','<ul><li>Anda sendiri: semua rekod anda.</li><li>Pelulus anda: rekod cuti dan kehadiran anda.</li><li>HR dan pengurusan (Baba, Hui Min, Nicholas): rekod semua kakitangan.</li></ul>Dokumen MC / hospital disimpan dalam folder Google Drive syarikat yang peribadi, hanya HR dan pengurusan boleh buka. Data disimpan dalam Google Workspace dan Google Firebase syarikat. Data anda tidak dijual atau diberi kepada pihak ketiga kecuali dikehendaki undang-undang.'],
+    ['Tempoh simpanan','Sepanjang tempoh bekerja; rekod cuti dan kehadiran disimpan 7 tahun selepas anda berhenti, kemudian dipadam. Tangkapan / rakaman skrin maklum balas dipadam 1 tahun selepas isu selesai.'],
+    ['Hak anda','Anda boleh meminta untuk melihat atau membetulkan data anda, atau membangkitkan kebimbangan: e-mel HR di '+m+'.'],
+    ['Adakah wajib?','Cuti dan kehadiran adalah sebahagian daripada kerja, jadi profil, rekod cuti dan kehadiran adalah wajib. Tanpa GPS anda masih boleh check in, tetapi rekod akan menunjukkan "Tiada GPS".']],b:'Saya telah membaca dan memahami'};
+  return {t:'Personal Data Notice',i:'Savvy Travel & Tours ("the Company") uses MySavvy to manage leave and attendance records. Under the Personal Data Protection Act 2010 (PDPA), please read this notice.',s:[
+    ['What we collect','<ul><li>Profile: name, username, team, position, approver, join date, email, phone (WhatsApp).</li><li>Leave records: type, dates, reason, approval status; MC / hospitalisation documents.</li><li>Check-in records: time, the office or "Out of office" you choose and why, and your phone\'s GPS location <b>only at the moment you tap check in / check out</b>. MySavvy does <b>not</b> track your location at any other time.</li><li>Feedback: what you write, screenshots or screen recordings, and phone model / browser.</li><li>A device code for push notifications (if you turn them on).</li></ul>'],
+    ['Why','To process leave and balances, keep attendance records (record only), send notifications (email / WhatsApp / push), produce monthly reports, improve MySavvy, and meet labour-law record keeping (e.g. Employment Act 1955).'],
+    ['Who can see it','<ul><li>You: all your own records.</li><li>Your approver: your leave and check-in records.</li><li>HR and management (Baba, Hui Min, Nicholas): all staff records.</li></ul>MC / hospitalisation documents are kept in a private company Google Drive folder that only HR and management can open. Data is stored in the Company\'s Google Workspace and Google Firebase (push notifications). We do not sell or give your data to third parties, except where the law requires.'],
+    ['How long we keep it','While you work here; leave and attendance records are kept 7 years after you leave, then deleted. Feedback screenshots / recordings are deleted 1 year after the issue is closed.'],
+    ['Your rights','You may ask to see or correct your data, or raise a concern about how it is used: email HR at '+m+'.'],
+    ['Is it required?','Leave and attendance are part of your job, so profile, leave and check-in records are required. Without GPS you can still check in; the record will show "No GPS".']],b:'I have read and understood'};
+}
+function vPdpa(){
+  const lg=st.pdpaL||lang,x=pdpaText(lg),must=st.needPdpa;
+  const tabs=[['zh','中文'],['en','English'],['ms','Bahasa Melayu']];
+  let h='<section class="stack pdpa">';
+  h+=must?'<section class="hello"><h1>🔒 '+x.t+'</h1></section>':'<div class="help-h"><button class="ghost" data-act="tab" data-tab="help" aria-label="'+L('返回','Back')+'">←</button><h1>'+x.t+'</h1></div>';
+  h+='<div class="chips">'+tabs.map(t=>'<button class="chip" data-act="pdpaLang" data-v="'+t[0]+'" aria-pressed="'+(lg===t[0])+'">'+t[1]+'</button>').join('')+'</div>';
+  h+='<p>'+x.i+'</p><div class="help-acc">'+x.s.map((s,n)=>'<details open><summary><span>'+(n+1)+'. '+s[0]+'</span></summary><div class="help-a">'+s[1]+'</div></details>').join('')+'</div>';
+  if(must)h+=(st.pdpaErr?'<div class="note bad" role="alert">'+esc(st.pdpaErr)+'</div>':'')+'<button class="primary" data-act="pdpaOk"'+(st.busy?' disabled':'')+'>'+x.b+'</button>';
+  else if(st.pdpaAt)h+='<p class="hint">'+L('你已在 ','You acknowledged this on ')+esc(st.pdpaAt)+L(' 确认。','.')+'</p>';
+  return h+'</section>';
+}
+async function pdpaAck(){
+  st.busy=true;st.pdpaErr='';render();
+  try{
+    const r=await api('pdpaAck',{v:PDPA_VER});
+    if(r.err==='not_signed_in'){signedOut(L('请再登入一次。','Please sign in again.'));return;}
+    if(!r.ok){st.busy=false;st.pdpaErr=errText(r);render();return;}
+    st.needPdpa=false;st.pdpaAt=r.at||'';st.busy=false;st.pdpaL='';
+    go(!st.user.inLeave?'admin':'home');setTimeout(pushCheck,1500);render();
+  }catch(err){st.busy=false;st.pdpaErr=netErr();render();}
+}
 function vNewPin(){
   return '<form id="pinForm" class="stack" style="gap:18px" novalidate><section class="hello"><h1>'+L('设定你的新 PIN','Set your new PIN')+'</h1><p>'+L('你现在用的是临时 PIN。请换成只有你自己知道的 4 到 6 位数字，以后用新的 PIN 登入。','You are using a temporary PIN. Change it to 4 to 6 digits that only you know, and use it from now on.')+'</p></section><div class="field"><label for="np1">'+L('新的 PIN','New PIN')+'</label><input id="np1" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><div class="field"><label for="np2">'+L('再输入一次','Type it again')+'</label><input id="np2" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><div class="note bad" id="pinErr" role="alert" hidden></div><button class="primary" type="submit">'+L('储存新 PIN','Save new PIN')+'</button></form>';
 }
@@ -1287,10 +1339,10 @@ function vRecords(){
 }
 function shell(){
   const u=st.user,isAdmin=inHR(),boss=!isAdmin&&reportsOf(u.u).length>0,n=boss?pendingFor(u.u).length:0;
-  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(st.tab!=='newpin'&&st.tab!=='profile'?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button><button class="ghost icon-only fbb" data-act="fb" aria-label="'+L('Feedback：报告问题或给建议','Feedback: report a problem or give an idea')+'" title="Feedback">'+ic('chat',20)+'</button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost icon-only" data-act="logout" aria-label="'+L('登出','Sign out')+'" title="'+L('登出','Sign out')+'">'+ic('out',20)+'</button></header>';
-  const view={att:vAtt,home:vHome,apply:vApply,done:vDone,approve:vApprovals,cal:vCalendar,admin:vDash,staff:vStaff,records:vRecords,posts:vPosts,newpin:vNewPin,profile:vProfile,help:vHelp,feedback:vFeedback}[st.tab]();
+  let h='<header class="top'+(hasHR(u)?' has-hr':'')+'"><img src="'+LOGO_FULL+'" alt="Savvy Travel"><b class="wm">My<span>Savvy</span></b><span class="sp"></span>'+(!gated()?'<button class="ghost help" data-act="help" aria-label="'+L('使用说明','Help')+'">'+ic('help',18)+'<span>'+L('使用说明','Help')+'</span></button><button class="ghost icon-only fbb" data-act="fb" aria-label="'+L('Feedback：报告问题或给建议','Feedback: report a problem or give an idea')+'" title="Feedback">'+ic('chat',20)+'</button>':'')+langSwitch()+(hasHR(u)?'<button class="ghost'+(st.hr?' on':'')+'" data-act="hr">'+(st.hr?L('← 我的','← Mine'):'HR')+'</button>':'')+'<button class="ghost icon-only" data-act="logout" aria-label="'+L('登出','Sign out')+'" title="'+L('登出','Sign out')+'">'+ic('out',20)+'</button></header>';
+  const view={att:vAtt,home:vHome,apply:vApply,done:vDone,approve:vApprovals,cal:vCalendar,admin:vDash,staff:vStaff,records:vRecords,posts:vPosts,newpin:vNewPin,profile:vProfile,pdpa:vPdpa,help:vHelp,feedback:vFeedback}[st.tab]();
   h+='<main class="wrap'+(isAdmin||st.tab==='att'?' wide':'')+(st.anim?' in-'+st.anim:'')+'">'+(st.flash?'<div class="note '+st.flash.k+'" role="status">'+esc(st.flash.t)+'</div>':'')+view+'</main>';
-  if(st.tab!=='newpin'&&st.tab!=='profile'){
+  if(!gated()){
     const nu=isAdmin||u.viewer?0:unread(u.u);
     const tabs=isAdmin?[['admin','home',L('总览','Overview')],['att','clock',L('打卡','Check-ins')],['cal','cal',L('日历','Calendar')],['staff','people',L('同事','Staff')],['records','list',L('记录','Records')]]:[['home','home',L('首页','Home')],['att','clock',L('打卡','Check-in')],['apply','plus',L('请假','Apply')]].concat(boss?[['approve','tick',L('批准','Approve')]]:[]).concat([['cal','cal',L('日历','Calendar')]]);
     const cur=st.tab==='done'?'home':st.tab;
@@ -1354,6 +1406,7 @@ const FAQ=()=>[
   [L('Check in 读不到位置？','Location not working at check-in?'),L('照画面上的步骤打开位置权限。读不到也可以打卡，会记录时间和你选的地点。','Follow the steps on screen to allow location. You can still check in; the time and place you chose are recorded.')],
   [L('收不到通知？','Not getting notifications?'),L('iPhone 要从主画面的 MySavvy icon 打开。去手机设定 → 通知，确定 MySavvy 是允许的。','On iPhone, open MySavvy from the home-screen icon. In phone Settings → Notifications, allow MySavvy.')],
   [L('PIN 输错被锁？','Locked out after wrong PINs?'),L('在登入页按「忘记 PIN？」马上重设。收不到 email 就找 Baba、Hui Min 或 Nicholas。','Tap Forgot your PIN? on the sign-in page to reset it now. No email? Ask Baba, Hui Min or Nicholas.')],
+  [L('MySavvy 会追踪我的位置吗？','Does MySavvy track my location?'),L('不会。只在你按 check in / check out 那一刻记录一次位置。详情看下面的「个人资料通知」。','No. Your location is saved once, only when you tap check in / check out. See the Personal Data Notice below.')],
   [L('还有问题？发现 bug？','Still stuck? Found a bug?'),L('按右上角的 💬 Feedback 告诉我们（可以附截图或 video），或 WhatsApp HR / 你的主管。','Tap the 💬 Feedback button at the top right (you can add a screenshot), or WhatsApp HR or your approver.')]
 ];
 function vHelp(){
@@ -1365,6 +1418,7 @@ function vHelp(){
     return pre+'<details'+(n===0&&!st.helpOpen?' open':'')+'><summary><span class="help-i k-'+x.c+'">'+ic(x.i,20)+'</span><span>'+x.t+'</span></summary><ol class="help-steps">'+x.s.map(s=>'<li>'+s[0]+'</li>').join('')+'</ol>'+(x.tip?'<p class="help-tip">'+x.tip+'</p>':'')+(x.btn?'<button class="btn yes" data-act="pushOn" style="margin:0 16px 14px">🔔 '+L('开启通知','Turn on')+'</button>':'')+'</details>';}).join('')+'</div>';
   h+='<p class="help-sec">'+L('常见问题','Common questions')+'</p><div class="help-acc">'+FAQ().map(f=>'<details><summary><span>'+f[0]+'</span></summary><p class="help-a">'+f[1]+'</p></details>').join('')+'</div>';
   h+='<p class="help-sec">'+L('最近更新','Recent updates')+'</p><div class="help-acc">'+NEWS().slice(0,3).map((n,k)=>'<details'+(k===0?' open':'')+'><summary><span>'+dLong(parse(n.v))+'</span></summary><ul class="news-list" style="padding:4px 16px 14px">'+n.items.map(i=>'<li><span>'+ic(i[0],22)+'</span><span><b>'+i[1]+'</b><p>'+i[2]+'</p></span></li>').join('')+'</ul></details>').join('')+'</div>';
+  h+='<button class="ghost" data-act="pdpaView" style="align-self:flex-start">🔒 '+L('个人资料通知（PDPA）','Personal Data Notice (PDPA)')+'</button>';
   if(INSTALL&&!IS_APP)h+='<button class="primary" data-act="install">'+L('安装 MySavvy app','Install the MySavvy app')+'</button>';
   if(!inHR()&&st.user.inLeave)h+='<button class="ghost" data-act="tourAgain" style="align-self:flex-start">'+L('再看一次导览','Show the tour again')+'</button>';
   return h+'</section>';
@@ -1454,7 +1508,7 @@ function newsFor(u){
   return all.filter(n=>!seen||n.v>seen);
 }
 function newsHTML(){
-  if(!st.user||st.busy||st.tab==='newpin'||st.tab==='profile'||tourStep>=0||st.newsDone)return '';
+  if(!st.user||st.busy||gated()||tourStep>=0||st.newsDone)return '';
   const list=newsFor(st.user);if(!list.length)return '';
   let h='<div class="news" role="dialog" aria-modal="true" aria-labelledby="news-h"><div class="news-box"><h2 id="news-h">'+L('MySavvy 更新了 🎉','MySavvy has been updated 🎉')+'</h2><p class="hint" style="margin:0">'+L('这次多了这些功能：','Here is what is new:')+'</p>';
   list.forEach(n=>{h+='<span class="news-v">'+dLong(parse(n.v))+'</span><ul class="news-list">'+n.items.map(i=>'<li><span>'+ic(i[0],22)+'</span><span><b>'+i[1]+'</b><p>'+i[2]+'</p></span></li>').join('')+'</ul>';});
@@ -1504,8 +1558,8 @@ function afterSignIn(must){
   st.loginErr='';st.flash=null;st.form=null;st.done=null;st.hr=false;st.attU=null;st.attTeam=null;st.attErr='';
   st.cal=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);st.attM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
   st.forgot=null;st.prof=null;st.fb=null;
-  go(must?'newpin':st.needProf?'profile':!st.user.inLeave?'admin':'home');
-  if(!must&&!st.needProf)setTimeout(pushCheck,1500);
+  go(must?'newpin':st.needProf?'profile':st.needPdpa?'pdpa':!st.user.inLeave?'admin':'home');
+  if(!must&&!st.needProf&&!st.needPdpa)setTimeout(pushCheck,1500);
 }
 function signedOut(msg){saveToken(null);st.user=null;st.prof=null;st.newsDone=false;st.hr=false;st.loginErr=msg||'';st.busy=false;render();}
 async function reloadData(){
@@ -1693,6 +1747,9 @@ document.addEventListener('click',function(e){
   else if(a==='forgotBack'){st.forgot=null;render();}
   else if(a==='forgotResend'){forgotSend();}
   else if(a==='profBack'){st.prof.step=1;st.prof.err='';render();}
+  else if(a==='pdpaView'){st.flash=null;go('pdpa');}
+  else if(a==='pdpaLang'){st.pdpaL=b.dataset.v||'';render();}
+  else if(a==='pdpaOk'){pdpaAck();}
   else if(a==='logout'){const t=TOKEN,who=st.user&&st.user.u;pushOffFor(who,t).then(()=>api('logout',{token:t})).catch(()=>{});st.flash=null;signedOut('');}
   else if(a==='hr'){st.hr=!st.hr;st.flash=null;st.pinMsg='';go(st.hr?'admin':'home');}
   else if(a==='tab'){st.flash=null;st.done=null;go(b.dataset.tab);}
@@ -1777,16 +1834,16 @@ render();
    (and see the 「MySavvy 更新了」 alert). BUILD is read from the mysavvy-build meta tag at the top; bump that tag on every upload. */
 const BUILD=(document.querySelector('meta[name="mysavvy-build"]')||{}).content||'';let lastVerCheck=Date.now();
 function checkNewVersion(){
-  if(Date.now()-lastVerCheck<5*60000||st.busy||st.tab==='apply'||st.tab==='feedback'||st.tab==='newpin'||st.tab==='profile'||st.pick)return;
+  if(Date.now()-lastVerCheck<5*60000||st.busy||st.tab==='apply'||st.tab==='feedback'||gated()||st.pick)return;
   lastVerCheck=Date.now();
   fetch('./index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
     const m=/name="mysavvy-build" content="([^"]+)"/.exec(t);
-    if(m&&BUILD&&m[1]!==BUILD&&!st.busy&&st.tab!=='apply'&&st.tab!=='newpin'&&st.tab!=='profile'&&!st.pick)location.reload();
+    if(m&&BUILD&&m[1]!==BUILD&&!st.busy&&st.tab!=='apply'&&!gated()&&!st.pick)location.reload();
   }).catch(()=>{});
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkNewVersion();});
 setInterval(function(){if(document.visibilityState==='visible')checkNewVersion();},30*60000);
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&st.user&&!st.busy&&TOKEN&&st.tab!=='apply'&&st.tab!=='newpin'&&st.tab!=='profile')reloadData().then(h=>{if(h==='ok')render();}).catch(()=>{});});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&st.user&&!st.busy&&TOKEN&&st.tab!=='apply'&&!gated())reloadData().then(h=>{if(h==='ok')render();}).catch(()=>{});});
 })();
 </script>
 
