@@ -681,7 +681,7 @@ function saveToken(t){TOKEN=t||null;try{if(t)localStorage.setItem('mysavvy-token
    and tell the person to tap again. NET_SLOW tells the error message which one happened. */
 let NET_SLOW=false;
 async function api(action,body){
-  const big=!!(body&&((body.leave&&body.leave.mc)||(body.fb&&body.fb.shot))),ctl=window.AbortController?new AbortController():null;
+  const big=!!(body&&((body.leave&&body.leave.mc)||(body.fb&&body.fb.shot)||body.data)),ctl=window.AbortController?new AbortController():null;
   const tm=ctl?setTimeout(function(){ctl.abort();},big?90000:40000):null;
   NET_SLOW=false;
   try{
@@ -1354,7 +1354,7 @@ const FAQ=()=>[
   [L('Check in 读不到位置？','Location not working at check-in?'),L('照画面上的步骤打开位置权限。读不到也可以打卡，会记录时间和你选的地点。','Follow the steps on screen to allow location. You can still check in; the time and place you chose are recorded.')],
   [L('收不到通知？','Not getting notifications?'),L('iPhone 要从主画面的 MySavvy icon 打开。去手机设定 → 通知，确定 MySavvy 是允许的。','On iPhone, open MySavvy from the home-screen icon. In phone Settings → Notifications, allow MySavvy.')],
   [L('PIN 输错被锁？','Locked out after wrong PINs?'),L('在登入页按「忘记 PIN？」马上重设。收不到 email 就找 Baba、Hui Min 或 Nicholas。','Tap Forgot your PIN? on the sign-in page to reset it now. No email? Ask Baba, Hui Min or Nicholas.')],
-  [L('还有问题？发现 bug？','Still stuck? Found a bug?'),L('按右上角的 💬 Feedback 告诉我们（可以附截图），或 WhatsApp HR / 你的主管。','Tap the 💬 Feedback button at the top right (you can add a screenshot), or WhatsApp HR or your approver.')]
+  [L('还有问题？发现 bug？','Still stuck? Found a bug?'),L('按右上角的 💬 Feedback 告诉我们（可以附截图或 video），或 WhatsApp HR / 你的主管。','Tap the 💬 Feedback button at the top right (you can add a screenshot), or WhatsApp HR or your approver.')]
 ];
 function vHelp(){
   const back=inHR()?'admin':'home';
@@ -1383,6 +1383,25 @@ function fbDev(){
   const inapp=/FBAN|FBAV|Instagram|WhatsApp|MicroMessenger|Line\//.test(ua)?' in-app':'';
   return (os+' · '+br+inapp+' · '+(IS_APP?'app':'browser')+' · '+screen.width+'x'+screen.height+' · '+lang).slice(0,200);
 }
+/* Upload a video in 4 MB pieces (Apps Script can't take 50 MB in one go). Shows % on the busy screen. Returns the upload id, or null after showing an error. */
+const b64Slice=blob=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]||'');fr.onerror=rej;fr.readAsDataURL(blob);});
+async function fbUploadVideo(file){
+  const f=st.fb,fail=t=>{st.busy=false;st.busyMsg='';f.err=t||L('Video 传不上去，请再试一次（用 Wi-Fi 比较好），或改附截图。','The video did not upload. Try again (Wi-Fi is better), or attach a screenshot instead.');render();return null;};
+  st.busy=true;st.busyMsg=L('上传 video 0%','Uploading video 0%');render();
+  try{
+    const s=await api('fbVidStart',{name:file.name,mime:file.type||'video/mp4',size:file.size});
+    if(s.err==='not_signed_in'){signedOut(L('请再登入一次。','Please sign in again.'));return null;}
+    if(!s.ok)return fail(s.err==='video_too_big'?L('Video 最多 50 MB。','Videos can be up to 50 MB.'):'');
+    const part=s.part||4194304;
+    for(let off=0;off<file.size;off+=part){
+      let r=null;
+      for(let k=0;k<3&&!(r&&r.ok);k++){try{r=await api('fbVidPart',{vid:s.vid,off:off,data:await b64Slice(file.slice(off,Math.min(off+part,file.size)))});}catch(e){r=null;if(k<2)await new Promise(z=>setTimeout(z,2000));}}
+      if(!r||!r.ok)return fail('');
+      st.busyMsg=L('上传 video ','Uploading video ')+Math.min(99,Math.round((off+part)/file.size*100))+'%';render();
+    }
+    st.busy=false;st.busyMsg='';return s.vid;
+  }catch(e){return fail(netErr());}
+}
 function fbKeep(){const t=document.getElementById('fb-text');if(t&&st.fb)st.fb.text=t.value;}
 const FB_CAT=()=>[['bug','🐞 Bug',L('东西坏了 / 不对','Something is broken')],['idea','💡 '+L('建议','Idea'),L('想要什么改进','Something to improve')],['help','❓ '+L('不会用','Help'),L('不知道怎样用','Not sure how to use it')]];
 const FB_ST=s=>({'新':['pending',L('收到了','Received')],'处理中':['pending',L('处理中','Working on it')],'已修好':['approved',L('已修好','Fixed')],'不处理':['cancelled',L('已回复','Answered')]})[s]||['pending',L('收到了','Received')];
@@ -1394,7 +1413,7 @@ function vFeedback(){
   if(f.cat==='bug')h+='<button type="button" class="chip fb-urg" data-act="fbUrgent" aria-pressed="'+f.urgent+'">'+(f.urgent?'✓ ':'')+L('很急：我现在不能打卡 / 不能请假','Urgent: I cannot check in or apply for leave right now')+'</button>';
   h+='</div>';
   h+='<div class="q"><h2><i>2</i>'+(f.cat==='idea'?L('你的建议','Your idea'):f.cat==='help'?L('你想做什么？','What are you trying to do?'):L('发生什么事？','What happened?'))+'</h2><div class="field"><textarea id="fb-text" maxlength="2000" aria-label="'+L('内容','Details')+'" placeholder="'+(f.cat==='idea'?L('例如：希望可以看到同事的生日','For example: show colleagues\' birthdays'):f.cat==='help'?L('例如：怎样改已经批准的假？','For example: how do I change leave that is already approved?'):L('例如：按 Check in 之后一直转圈，等了 1 分钟','For example: after tapping Check in it kept loading for a minute'))+'">'+esc(f.text)+'</textarea></div></div>';
-  h+='<div class="q"><h2><i>3</i>'+L('截图（可不附）','Screenshot (optional)')+'</h2><div class="file">'+(f.shot?'<b>'+esc(f.shot.name)+'</b><button type="button" class="ghost" data-act="fbShotClear">'+L('拿掉','Remove')+'</button>':'<label class="fb-pick">'+ic('cam',22)+L('选一张截图','Choose a screenshot')+'<input id="fb-shot" type="file" accept="image/*" aria-label="'+L('附截图','Add a screenshot')+'"></label>')+'</div></div>';
+  h+='<div class="q"><h2><i>3</i>'+L('截图或 video（可不附）','Screenshot or video (optional)')+'</h2><div class="file">'+(f.shot?'<b>'+(f.shot.vid?'🎬 ':'')+esc(f.shot.name)+(f.shot.vid?' <small class="fb-id">'+(f.shot.file.size/1048576).toFixed(1)+' MB</small>':'')+'</b><button type="button" class="ghost" data-act="fbShotClear">'+L('拿掉','Remove')+'</button>':'<label class="fb-pick">'+ic('cam',22)+L('选截图或录屏 video','Choose a screenshot or video')+'<input id="fb-shot" type="file" accept="image/*,video/*" aria-label="'+L('附截图或 video','Add a screenshot or video')+'"></label>')+'</div><p class="hint">'+L('Video 最多 50MB（大约 30–60 秒的录屏）。用 Wi-Fi 上传比较快。','Video up to 50 MB (about 30–60 seconds of screen recording). Wi-Fi is faster.')+'</p></div>';
   h+='<p class="hint fb-auto">'+ic('help',16)+' '+L('会自动附上：你在哪一页、手机型号、MySavvy 版本。','We add automatically: the page you were on, your phone model and the MySavvy version.')+'</p>';
   if(f.err)h+='<div class="note bad" role="alert">'+esc(f.err)+'</div>';
   h+='<button class="primary" type="submit"'+(st.busy?' disabled':'')+'>'+L('发送','Send')+'</button></form>';
@@ -1413,7 +1432,7 @@ const TOUR=()=>[
    EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) ONLY for important changes staff must know (Baba 2026-12-12: not every fix), add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
   {v:'2026-12-15',items:[
-    ['chat',L('发现问题？按 💬 Feedback','Found a problem? Tap 💬 Feedback'),L('MySavvy 测试期到 31 Dec。右上角的 💬 可以报告 bug、给建议，也可以附截图。你可以看到处理进度，修好了会通知你。','MySavvy is in testing until 31 Dec. Tap 💬 at the top right to report a bug or share an idea, with a screenshot if you like. You can follow its progress and we will let you know when it is fixed.')]]},
+    ['chat',L('发现问题？按 💬 Feedback','Found a problem? Tap 💬 Feedback'),L('MySavvy 测试期到 31 Dec。右上角的 💬 可以报告 bug、给建议，也可以附截图或录屏 video。你可以看到处理进度，修好了会通知你。','MySavvy is in testing until 31 Dec. Tap 💬 at the top right to report a bug or share an idea, with a screenshot or screen recording if you like. You can follow its progress and we will let you know when it is fixed.')]]},
   {v:'2026-12-13',items:[
     ['home',L('MySavvy 换了新样子','MySavvy has a new look'),L('Apple 风格的新设计，功能都一样。要登出，按右上角最右边的 icon。','A new Apple-style design; everything works the same. To sign out, tap the icon at the top right.')]]},
   {v:'2026-12-12.2',items:[
@@ -1473,7 +1492,7 @@ addEventListener('resize',()=>{if(tourStep>=0)placeTour();});
 addEventListener('scroll',()=>{if(tourStep>=0)placeTour();},{passive:true});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&tourStep>=0)endTour();});
 function render(){
-  app.innerHTML=inAppBar()+(st.user?shell():vLogin())+newsHTML()+(st.busy&&st.user?'<div class="busy" role="status"><span>'+L('储存中…','Saving…')+'</span></div>':'');
+  app.innerHTML=inAppBar()+(st.user?shell():vLogin())+newsHTML()+(st.busy&&st.user?'<div class="busy" role="status"><span>'+(st.busyMsg||L('储存中…','Saving…'))+'</span></div>':'');
   if(!st.user&&tourStep>=0){tourStep=-1;if(tourEl){tourEl.remove();tourEl=null;}}
   requestAnimationFrame(maybeTour);
   pinNav();
@@ -1519,6 +1538,7 @@ const ERR={
   weekend:()=>L('你选的日期是周末，不需要请假。','Those dates are on a weekend, so you do not need leave.'),
   reason_needed:()=>L('请写一下发生什么事。','Tell us what happened.'),
   mc_needed:()=>L('请上传 MC 的照片。','Please upload a photo of your MC.'),
+  video_failed:()=>L('Video 传不上去，请再试一次（用 Wi-Fi 比较好），或改附截图。','The video did not upload. Try again (Wi-Fi is better), or attach a screenshot instead.'),
   mc_too_big:()=>L('MC 照片太大，请换一张。','That MC file is too big. Try another photo.'),
   not_pending:()=>L('这张申请已经处理过了。','That request was already handled.'),
   not_allowed:()=>L('你没有权限做这件事。','You are not allowed to do that.'),
@@ -1528,7 +1548,7 @@ const ERR={
 };
 const errText=r=>(ERR[r.err]?ERR[r.err](r):L('出错了，请再试一次。','Something went wrong. Please try again.'));
 async function act(action,body,onOk,quick){
-  st.busy=true;render();
+  st.busy=true;st.busyMsg='';render();
   try{
     const r=await api(action,body);
     if(r.err==='not_signed_in'){signedOut(L('请再登入一次。','Please sign in again.'));return null;}
@@ -1641,9 +1661,10 @@ document.addEventListener('submit',async function(e){
   if(e.target.id==='fbForm'){
     fbKeep();const f=st.fb,txt=(f.text||'').trim();
     if(txt.length<3){f.err=L('请写一下发生什么事 / 你的建议。','Tell us what happened or what your idea is.');render();const t=document.getElementById('fb-text');if(t)t.focus();return;}
-    let shot=null;
-    if(f.shot){try{shot=await fileToB64(f.shot.file);}catch(err){f.err=L('截图读不到，请换一张或不要附。','We could not read that screenshot. Pick another or leave it out.');render();return;}}
-    const body={fb:{cat:f.cat,urgent:f.urgent,text:txt.slice(0,2000),page:f.from||'',dev:fbDev(),build:BUILD,shot:shot}};
+    let shot=null,vid=null;
+    if(f.shot&&f.shot.vid){vid=await fbUploadVideo(f.shot.file);if(!vid)return;}
+    else if(f.shot){try{shot=await fileToB64(f.shot.file);}catch(err){f.err=L('截图读不到，请换一张或不要附。','We could not read that screenshot. Pick another or leave it out.');render();return;}}
+    const body={fb:{cat:f.cat,urgent:f.urgent,text:txt.slice(0,2000),page:f.from||'',dev:fbDev(),build:BUILD,shot:shot,vid:vid}};
     await act('feedback',body,function(r){st.fb={cat:'bug',urgent:false,text:'',shot:null,from:f.from,err:''};st.flash={k:'ok',t:L('收到了，谢谢你！编号 '+r.id+'。处理好了会通知你。','Got it, thank you! Reference '+r.id+'. We will let you know when it is done.')};window.scrollTo(0,0);});
     return;
   }
@@ -1737,7 +1758,9 @@ document.addEventListener('input',function(e){
   refreshSum();
 });
 document.addEventListener('change',function(e){
-  if(e.target.id==='fb-shot'&&e.target.files&&e.target.files[0]&&st.fb){fbKeep();const fl=e.target.files[0];st.fb.shot={name:fl.name,file:fl};st.fb.err='';render();return;}
+  if(e.target.id==='fb-shot'&&e.target.files&&e.target.files[0]&&st.fb){fbKeep();const fl=e.target.files[0],vid=/^video\//.test(fl.type)||/\.(mov|mp4|m4v|webm|3gp)$/i.test(fl.name);
+    if(vid&&fl.size>50*1048576){st.fb.shot=null;st.fb.err=L('这个 video 有 '+(fl.size/1048576).toFixed(0)+' MB，最多 50 MB。请录短一点，或剪掉前后。','That video is '+(fl.size/1048576).toFixed(0)+' MB; the limit is 50 MB. Record a shorter one or trim it.');render();return;}
+    st.fb.shot={name:fl.name,file:fl,vid:vid};st.fb.err='';render();return;}
   if(e.target.id==='f-mc'&&e.target.files&&e.target.files[0]){const fl=e.target.files[0];st.form.mc={name:fl.name,file:fl};st.touched=true;render();}
 });
 render();
