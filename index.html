@@ -31,6 +31,7 @@ h1,h2,h3,p{margin:0}
 h1,h2,h3{font-family:var(--display);font-weight:800;text-wrap:balance;line-height:1.2}
 h1{font-size:30px} h2{font-size:20px}
 button,input,textarea{font:inherit;color:inherit}
+input,textarea{-webkit-user-select:text;user-select:text;pointer-events:auto}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .num{font-variant-numeric:tabular-nums}
@@ -1075,8 +1076,8 @@ function vLogin(){
   if(st.bootFail&&TOKEN)return h+'<div class="note warn" role="alert">'+netErr()+'<br>'+L('你还是登入的，不用再打 PIN。','You are still signed in; no need to enter your PIN.')+'</div><button class="primary" data-act="bootRetry">'+L('再试一次','Try again')+'</button></main>';
   if(st.forgot)return h+vForgot()+'</main>';
   return h+'<form id="loginForm" class="stack" autocomplete="off">'+
-  '<div class="field"><label for="in-user">'+L('你的 username','Your username')+'</label><input id="in-user" type="text" autocapitalize="none" autocomplete="username" spellcheck="false"></div>'+
-  '<div class="field"><label for="in-pin">PIN</label><input id="in-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></div>'+
+  '<div class="field"><label for="in-user">'+L('你的 username','Your username')+'</label><input id="in-user" name="username" type="text" autocapitalize="none" autocorrect="off" autocomplete="username" spellcheck="false" enterkeyhint="next"></div>'+
+  '<div class="field"><label for="in-pin">PIN</label><input id="in-pin" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" enterkeyhint="go"></div>'+
   (st.loginErr?'<div class="note bad" role="alert">'+esc(st.loginErr)+'</div>':'')+
   '<button class="primary" type="submit"'+(st.busy?' disabled':'')+'>'+(st.busy?L('登入中…','Signing in…'):L('登入','Sign in'))+'</button>'+
   '<button class="link" type="button" data-act="forgot" style="align-self:center;font-weight:700">'+L('忘记 PIN？','Forgot your PIN?')+'</button>'+
@@ -1254,7 +1255,7 @@ const errBox=m=>m?'<div class="note bad" role="alert">'+esc(m)+'</div>':'';
 function vForgot(){
   const f=st.forgot;
   if(f.step===1)return '<form id="forgotForm" class="stack" autocomplete="off"><section class="hello"><h1 style="font-size:24px">'+L('忘记 PIN','Forgot your PIN')+'</h1><p>'+L('输入你的 username，我们会发验证码到你确认过的 email。','Enter your username and we will email a code to the address you confirmed.')+'</p></section>'+
-    '<div class="field"><label for="fg-u">'+L('你的 username','Your username')+'</label><input id="fg-u" type="text" autocapitalize="none" spellcheck="false" value="'+esc(f.u||'')+'"></div>'+errBox(f.err)+
+    '<div class="field"><label for="fg-u">'+L('你的 username','Your username')+'</label><input id="fg-u" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+esc(f.u||'')+'"></div>'+errBox(f.err)+
     '<button class="primary" type="submit"'+(st.busy?' disabled':'')+'>'+(st.busy?L('发送中…','Sending…'):L('发验证码到我的 email','Email me a code'))+'</button>'+
     '<button class="link" type="button" data-act="forgotBack" style="align-self:center">'+L('← 回去登入','← Back to sign in')+'</button></form>';
   return '<form id="forgot2Form" class="stack" autocomplete="off"><section class="hello"><h1 style="font-size:24px">'+L('设新 PIN','Set a new PIN')+'</h1><p>'+L('验证码已发到 ','We sent a code to ')+'<b>'+esc(f.to)+'</b>'+L('（'+10+' 分钟有效，也看看 spam）。',' (valid 10 minutes; check spam too).')+'</p></section>'+
@@ -1546,8 +1547,11 @@ addEventListener('resize',()=>{if(tourStep>=0)placeTour();});
 addEventListener('scroll',()=>{if(tourStep>=0)placeTour();},{passive:true});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&tourStep>=0)endTour();});
 function render(){
+  const _keep={};['in-user','in-pin','fg-u'].forEach(function(id){const el=document.getElementById(id);if(el&&el.value)_keep[id]=el.value;});const _foc=document.activeElement&&document.activeElement.id;
   app.innerHTML=inAppBar()+(st.user?shell():vLogin())+newsHTML()+(st.busy&&st.user?'<div class="busy" role="status"><span>'+(st.busyMsg||L('储存中…','Saving…'))+'</span></div>':'');
   if(!st.user&&tourStep>=0){tourStep=-1;if(tourEl){tourEl.remove();tourEl=null;}}
+  Object.keys(_keep).forEach(function(id){const el=document.getElementById(id);if(el&&!el.value)el.value=_keep[id];});
+  if(_foc&&_keep[_foc]!==undefined){const el=document.getElementById(_foc);if(el)try{el.focus({preventScroll:true});}catch(e){}}
   requestAnimationFrame(maybeTour);
   pinNav();
   st.anim='';
