@@ -570,7 +570,7 @@ th{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}
 html[data-theme=dark]{color-scheme:dark;
   --bg:#000000; --surface:#1C1C1E; --surface-2:#2C2C2E; --ink:#F2F2F7; --ink-2:#A1A1A8; --line:rgba(84,84,88,.55);
   --accent:#F0716A; --accent-soft:rgba(155,17,11,.34); --btn:#9B110B; --btn-ink:#FFFFFF; --hero:#9B110B; --plate:#FFFFFF;
-  --annual:#5AA9FF; --annual-soft:rgba(10,132,255,.22); --med:#C98BF5; --med-soft:rgba(191,90,242,.22); --emg:#FFA24D; --emg-soft:rgba(255,159,10,.2); --tour:#4FCFE0; --tour-soft:rgba(64,200,224,.18);
+  --annual:#74B6FF; --annual-soft:rgba(10,132,255,.22); --med:#D49FF8; --med-soft:rgba(191,90,242,.22); --emg:#FFA24D; --emg-soft:rgba(255,159,10,.2); --tour:#4FCFE0; --tour-soft:rgba(64,200,224,.18);
   --ok:#4CD96F; --ok-soft:rgba(48,209,88,.18); --warn:#FFC24D; --warn-soft:rgba(255,179,64,.18); --bad:#F0716A; --bad-soft:rgba(155,17,11,.34);
   --sh:0 0 0 .5px rgba(255,255,255,.06);
 }
@@ -597,6 +597,12 @@ html[data-theme=dark] .tour-ring{box-shadow:0 0 0 4px #fff,0 0 0 9999px rgba(0,0
 html[data-theme=dark] .busy{background:rgba(0,0,0,.5)}
 html[data-theme=dark] :focus-visible{outline-color:rgba(240,113,106,.6)}
 @media (max-width:360px){.top{gap:5px;padding-left:10px;padding-right:10px}.top img{height:30px}.top .ghost.icon-only,.top .ghost.help{width:31px;height:31px}.top .ghost{padding:6px 8px}.lang button{padding:5px 6px}}
+html[data-theme=dark] .q > h2 i,html[data-theme=dark] .badge{background:var(--btn);color:#fff}
+html[data-theme=dark] .tour-dots i.on{background:var(--accent)}
+.top .ghost{white-space:nowrap}
+@media (max-width:520px){.top .wm{display:none}}
+@media (max-width:340px){.top.has-hr{gap:3px;padding-left:8px;padding-right:8px}.top.has-hr .ghost.icon-only,.top.has-hr .ghost.help{width:29px;height:29px}.top.has-hr .ghost{padding:6px 7px}.top.has-hr img{height:28px}}
+html[data-theme=dark] .tour-pop{background:#2C2C2E}
 .ghost.theme svg{transition:transform .35s var(--spring,ease)}
 .ghost.theme:active svg{transform:rotate(-30deg) scale(.9)}
 </style>
@@ -1822,7 +1828,7 @@ document.addEventListener('click',function(e){
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,r=b.dataset.id?reqs.find(x=>String(x.id)===b.dataset.id):null;
   if(st.busy&&a!=='lang'&&a!=='theme')return;
-  if(a==='theme'){setTheme(!isDark());render();return;}
+  if(a==='theme'){setTheme(!isDark());document.querySelectorAll('[data-act=theme]').forEach(x=>{x.outerHTML=themeBtn();});return;}   // swap only the button: no re-render, so scroll + typed text stay
   if(a==='lang'){lang=b.dataset.v==='zh'?'zh':'en';try{localStorage.setItem('mysavvy-lang',lang);}catch(err){}render();}
   else if(a==='forgot'){const ui=document.getElementById('in-user');st.loginErr='';st.forgot={step:1,u:ui?ui.value.trim().toLowerCase():'',err:''};render();}
   else if(a==='forgotBack'){st.forgot=null;render();}
