@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-17.2">
+<meta name="mysavvy-build" content="2026-12-17.3">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -1076,8 +1076,8 @@ function vLogin(){
   let h='<main class="login"><div style="align-self:flex-end">'+langSwitch()+'</div><img class="logo" src="'+LOGO_FULL+'" alt="Savvy Travel">'+
   '<div class="stack"><h1>My<span>Savvy</span></h1><p class="sub-name">'+L('同事专区 · Savvy Team Space','Savvy Team Space · 同事专区')+'</p></div>';
   if(!API_READY)return h+'<div class="note warn">'+L('MySavvy 还没接上 Google Sheet。请把部署后的网址填进网页里的 API_URL。','MySavvy is not connected to the Google Sheet yet. Put the deployment URL into API_URL in this page.')+'</div></main>';
-  if(st.boot)return h+'<p class="hint" style="text-align:center">'+L('载入中…','Loading…')+'</p></main>';
-  if(st.bootFail&&TOKEN)return h+'<div class="note warn" role="alert">'+netErr()+'<br>'+L('你还是登入的，不用再打 PIN。','You are still signed in; no need to enter your PIN.')+'</div><button class="primary" data-act="bootRetry">'+L('再试一次','Try again')+'</button></main>';
+  if(st.boot)return h+'<p class="hint" style="text-align:center" role="status">'+(st.bootTry?L('连线比较慢，正在自动重新连接…（第 '+(st.bootTry+1)+' 次）','Slow connection, reconnecting automatically… (try '+(st.bootTry+1)+')'):L('载入中…','Loading…'))+'</p></main>';
+  if(st.bootFail&&TOKEN)return h+'<div class="note warn" role="alert">'+bootErrTxt()+'<br>'+L('你还是登入的，不用再打 PIN。','You are still signed in; no need to enter your PIN.')+'</div><button class="primary" data-act="bootRetry">'+L('再试一次','Try again')+'</button></main>';
   if(st.forgot)return h+vForgot()+'</main>';
   return h+'<form id="loginForm" class="stack" autocomplete="off">'+
   '<div class="field"><label for="in-user">'+L('你的 username','Your username')+'</label><input id="in-user" type="text" autocapitalize="none" autocomplete="username" spellcheck="false"></div>'+
@@ -1603,8 +1603,31 @@ function afterSignIn(must){
   if(!must&&!st.needProf&&!st.needPdpa)setTimeout(pushCheck,1500);
 }
 function signedOut(msg){saveToken(null);st.user=null;st.prof=null;st.newsDone=false;st.hr=false;st.loginErr=msg||'';st.busy=false;render();}
+/* ---------- connection problems (2026-12-17 10:30pm: Google did not answer for ~2 min) ----------
+   bootKind() sorts an error: net = phone has no internet / request never arrived, slow = no answer in 40 s,
+   server = Google / the Sheet answered with an error, app = a bug inside this page.
+   Each failure is kept on the phone and sent with the next successful 'data' call, so the Sheet tab 连线记录 shows what happened. */
+function bootKind(e){
+  if(NET_SLOW)return 'slow';
+  if(typeof navigator!=='undefined'&&navigator.onLine===false)return 'net';
+  const m=String(e&&e.message||e||'');
+  if(e&&e.name==='SyntaxError'||/^http |^server|busy|Exception|Service|timed out/i.test(m))return 'server';
+  if(e&&e.name==='TypeError'&&/fetch|load failed|network/i.test(m))return 'net';
+  return st.bootStage==='app'?'app':'server';
+}
+function bootErrTxt(){
+  const k=st.bootErr||'net';
+  if(k==='slow')return netErr();
+  if(k==='server')return L('MySavvy 的后台（Google）暂时没有回应，不是你手机的问题。请等 1–2 分钟再按「再试一次」。','MySavvy\'s server (Google) is not answering right now. It is not your phone. Wait 1–2 minutes and tap Try again.');
+  if(k==='app')return L('MySavvy 打开时出了错误，已经记录下来。请按「再试一次」；还是不行就按 💬 Feedback 告诉我们。','MySavvy hit an error while opening and it has been noted. Tap Try again; if it still fails, tell us with 💬 Feedback.');
+  return L('连不上 MySavvy，请检查手机的网络（Wi-Fi / 数据）再试。','Cannot reach MySavvy. Check your phone\'s internet (Wi-Fi / data) and try again.');
+}
+function connLog(kind,e){try{const k='mysavvy-connlog',a=JSON.parse(localStorage.getItem(k)||'[]');a.push({t:new Date().toISOString(),k:kind,m:String(e&&e.message||e||'').slice(0,120),b:(document.querySelector('meta[name="mysavvy-build"]')||{}).content||'',on:navigator.onLine!==false});localStorage.setItem(k,JSON.stringify(a.slice(-20)));}catch(x){}}
+function connLogTake(){try{const a=JSON.parse(localStorage.getItem('mysavvy-connlog')||'[]');return a.length?a:null;}catch(x){return null;}}
 async function reloadData(){
-  const d=await api('data');
+  const cl=connLogTake();
+  const d=await api('data',cl?{connlog:cl}:null);
+  if(cl&&d&&d.ok&&d.connOk)try{localStorage.removeItem('mysavvy-connlog');}catch(x){}   // kept until the Sheet confirms it saved them
   if(d.err==='must_change_pin'){if(!st.user){st.user={u:'',nick:'',inLeave:true,ap:[]};}st.tab='newpin';return 'must';}
   if(!d.ok){
     if(d.err==='not_signed_in'){signedOut('');return 'out';}
@@ -1823,7 +1846,7 @@ document.addEventListener('click',function(e){
   else if(a==='resetPin'){const who=byU[b.dataset.u];if(!who)return;st.pinMsg='';act('resetPin',{u:who.u},function(r){st.pinMsg=L(who.nick+' 的临时 PIN 是 '+r.pin+'，请私下告诉他。他登入后要换成自己的 PIN。',who.nick+"'s temporary PIN is "+r.pin+'. Tell them privately. They choose their own PIN after signing in.');});}
   else if(a==='install'&&INSTALL){INSTALL.prompt();INSTALL.userChoice.finally(()=>{INSTALL=null;render();});}
   else if(a==='pushOn'){pushOn();}
-  else if(a==='bootRetry'){st.bootFail=false;st.boot=true;render();reloadData().then(function(how){st.boot=false;if(how==='out'){render();return;}afterSignIn(how==='must');}).catch(function(){st.boot=false;st.bootFail=true;render();});}
+  else if(a==='bootRetry'){bootRun(2);}
   else if(a==='inappOk'){LS('mysavvy-inapp-ok',iso(TODAY));render();}
   else if(a==='inappCopy'){const url=location.origin+location.pathname,done=function(){st.flash={k:'ok',t:L('链接已复制。打开 '+(IS_IOS?'Safari':'Chrome')+'，在网址栏贴上。','Link copied. Open '+(IS_IOS?'Safari':'Chrome')+' and paste it in the address bar.')};st.loginErr=st.user?'':L('链接已复制：','Link copied: ')+url;render();};
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,function(){window.prompt(L('复制这个链接：','Copy this link:'),url);});else window.prompt(L('复制这个链接：','Copy this link:'),url);}
@@ -1862,14 +1885,34 @@ document.addEventListener('change',function(e){
   if(e.target.id==='f-mc'&&e.target.files&&e.target.files[0]){const fl=e.target.files[0];st.form.mc={name:fl.name,file:fl};st.touched=true;render();}
 });
 render();
-(async function boot(){
-  if(!API_READY||!TOKEN){st.boot=false;render();return;}
-  for(let i=0;i<3;i++){
-    try{const how=await reloadData();st.boot=false;if(how==='out'){render();return;}afterSignIn(how==='must');return;}
-    catch(e){if(i<2)await new Promise(function(r){setTimeout(r,i?5000:2000);});}
+/* Opening MySavvy: keep trying for about a minute (waits 2, 3, 5, 8, 12, 15, 15 s) before showing the error,
+   because Google sometimes does not answer for a minute or two. The screen says it is reconnecting. */
+const BOOT_WAIT=[2,3,5,8,12,15,15];
+let bootRunning=false;
+async function bootRun(tries){
+  if(bootRunning)return;bootRunning=true;st.bootFail=false;st.boot=true;st.bootTry=0;render();
+  let lastKind='net';
+  for(let i=0;i<tries;i++){
+    st.bootStage='data';
+    try{
+      const how=await reloadData();
+      st.boot=false;st.bootTry=0;bootRunning=false;if(how==='out'){render();return;}
+      st.bootStage='app';afterSignIn(how==='must');st.bootStage='';return;
+    }catch(e){
+      lastKind=bootKind(e);connLog(lastKind,e);console.warn('MySavvy boot',lastKind,e);
+      if(lastKind==='app')break;
+      if(i<tries-1){st.bootTry=i+1;render();await new Promise(function(r){setTimeout(r,BOOT_WAIT[Math.min(i,BOOT_WAIT.length-1)]*1000);});}
+    }
   }
-  st.boot=false;st.bootFail=true;render();
-})();
+  /* Google's own error pages are blocked by the browser, so they look like "no internet".
+     If the phone can still open another Google address, the internet is fine and the problem is on the server side. */
+  if(lastKind==='net'){try{const c=window.AbortController?new AbortController():null;const tm=setTimeout(function(){if(c)c.abort();},6000);await fetch('https://www.gstatic.com/generate_204?'+Date.now(),{mode:'no-cors',cache:'no-store',signal:c?c.signal:undefined});clearTimeout(tm);lastKind='server';connLog('server','internet ok, MySavvy server not answering');}catch(x){}}
+  st.boot=false;st.bootTry=0;st.bootFail=true;st.bootErr=lastKind;bootRunning=false;render();
+}
+/* When the error screen is showing and the phone comes back online or the app is reopened, try again by itself. */
+addEventListener('online',function(){if(st.bootFail&&TOKEN&&!st.user)bootRun(3);});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&st.bootFail&&TOKEN&&!st.user)bootRun(3);});
+if(!API_READY||!TOKEN){st.boot=false;render();}else bootRun(BOOT_WAIT.length+1);
 /* Staff often keep MySavvy open for days (no sign-out, app left in the background).
    When they come back to it, check if a newer version was uploaded and reload so they get it
    (and see the 「MySavvy 更新了」 alert). BUILD is read from the mysavvy-build meta tag at the top; bump that tag on every upload. */
