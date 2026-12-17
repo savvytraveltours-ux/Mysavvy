@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-17.1">
+<meta name="mysavvy-build" content="2026-12-17.2">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -906,7 +906,7 @@ function farTag(p){
   if(!o)return '';
   if(!p.pos)return ' <span class="place p-unk">'+L('没有 GPS','No GPS')+'</span>';
   if(p.d!=null&&p.d>o.r){
-    if(p.pos.acc&&p.pos.acc>500&&p.d-p.pos.acc<=o.r)return ' <span class="place p-unk">'+L('GPS 不准（误差 '+kmTxt(p.pos.acc)+'）','Rough GPS (±'+kmTxt(p.pos.acc)+')')+'</span>';
+    if(p.pos.acc&&p.pos.acc>o.r)return ' <span class="place p-unk">'+L('GPS 不准（误差 '+kmTxt(p.pos.acc)+'）','Rough GPS (±'+kmTxt(p.pos.acc)+')')+'</span>';
     return ' <span class="place p-far">⚠ GPS '+L('离 ','')+kmTxt(p.d)+L('',' away')+'</span>';
   }
   return '';
@@ -969,7 +969,7 @@ function pickHTML(){
   if(p.err)h+='<div class="note warn" role="status">'+esc(p.err)+'</div>';
   h+='<p class="hint" style="margin:0;font-size:12px">'+L('📍 位置只在你按 check in / check out 这一刻记录。','📍 Your location is saved only at the moment you check in / check out.')+'</p>';
   if(!p.pos)h+='<div class="note warn" style="flex-direction:column;align-items:stretch;gap:6px"><span>'+locHelp(p.why)+'</span><span>'+L('不开也可以打卡，只会记录时间和你选的地点。','You can still check in; only the time and your choice are recorded.')+'</span>'+(p.why!=='denied'?'<button class="link" data-act="punch">'+L('↻ 再读一次位置','↻ Try location again')+'</button>':'')+'</div>';
-  else if(p.pos.acc>500)h+='<p class="hint" style="margin:0">'+L('手机给的位置不准（误差约 '+kmTxt(p.pos.acc)+'）。','Your phone gave a rough location (about '+kmTxt(p.pos.acc)+' off).')+(IS_IOS?L(' iPhone 请到 设定 → 隐私与安全 → 定位服务 → Safari 网站，打开「精确位置」。',' On iPhone: Settings → Privacy & Security → Location Services → Safari Websites, turn on Precise Location.'):L(' 请打开手机的「位置 / GPS」和「精确位置」。',' Turn on Location / GPS and precise location on your phone.'))+'</p>';
+  else if(p.pos.acc>200)h+='<p class="hint" style="margin:0">'+L('手机给的位置不准（误差约 '+kmTxt(p.pos.acc)+'）。','Your phone gave a rough location (about '+kmTxt(p.pos.acc)+' off).')+(IS_IOS?L(' iPhone 请到 设定 → 隐私与安全 → 定位服务 → Safari 网站，打开「精确位置」。',' On iPhone: Settings → Privacy & Security → Location Services → Safari Websites, turn on Precise Location.'):L(' Android 请到 设定 → 位置 → 打开「Google 位置精确度」（旧手机：模式选「高精确度」）。',' On Android: Settings → Location → turn on Google Location Accuracy (older phones: Mode → High accuracy).'))+'</p>';
   h+='<button class="primary big'+(isIn?'':' outb')+'" data-act="pickGo"'+(st.busy?' disabled':'')+'>'+ic('clock',26)+(isIn?'Check in':'Check out')+'</button>';
   h+='<button class="link" data-act="pickNo">'+L('取消','Cancel')+'</button></div>';
   return h;
