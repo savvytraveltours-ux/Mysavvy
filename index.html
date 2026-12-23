@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-19.1">
+<meta name="mysavvy-build" content="2026-12-23.1">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -1682,6 +1682,7 @@ async function reloadData(){
     if(d.err==='not_signed_in'){signedOut('');return 'out';}
     throw new Error(d.err||'server');   // busy / temporary Sheet error: keep the person signed in, the caller shows "try again"
   }
+  if(!d.today||!d.staff||!d.me)throw new Error('server incomplete');   // half an answer from Google (23 Dec): treat as busy and try again
   loadData(d);return 'ok';
 }
 const ERR={
