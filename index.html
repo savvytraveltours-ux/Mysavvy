@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-23.1">
+<meta name="mysavvy-build" content="2026-12-23.2">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -561,6 +561,11 @@ th{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}
 .nudge.fbn{background:var(--surface);color:var(--ink);box-shadow:var(--sh);font-weight:600;font-size:15px}
 .nudge.fbn .fbn-i{flex:0 0 auto;color:var(--accent);display:flex}
 .nudge.fbn i{color:var(--accent)}
+.nudge.slip small{display:block;font-weight:500;font-size:14px;margin-top:2px}
+.slip-w{color:var(--warn)}
+.slip-b{position:relative;overflow:hidden;flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:99px;background:var(--accent);color:#fff;font-weight:600;font-size:16px;cursor:pointer}
+.slip-b input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}
+.slip-b:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 .lang button{white-space:nowrap}
 @media (max-width:359px){.top{gap:5px;padding-left:10px;padding-right:10px}.lang button{padding:5px 7px}}
 .fb-pick{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--accent);cursor:pointer;width:100%}
@@ -729,7 +734,7 @@ function saveToken(t){TOKEN=t||null;try{if(t)localStorage.setItem('mysavvy-token
    and tell the person to tap again. NET_SLOW tells the error message which one happened. */
 let NET_SLOW=false;
 async function api(action,body){
-  const big=!!(body&&((body.leave&&body.leave.mc)||(body.fb&&body.fb.shot)||body.data)),ctl=window.AbortController?new AbortController():null;
+  const big=!!(body&&((body.leave&&body.leave.mc)||(body.fb&&body.fb.shot)||body.mc||body.data)),ctl=window.AbortController?new AbortController():null;
   const tm=ctl?setTimeout(function(){ctl.abort();},big?90000:40000):null;
   NET_SLOW=false;
   try{
@@ -836,6 +841,14 @@ function newForm(type){
 }
 function editForm(r){return {type:r.type,start:r.start,end:r.end,half:r.half||null,reason:r.reason||'',mc:null,editId:r.id,hadDoc:!!r.mc};}
 const needsDoc=t=>t==='medical'||t==='hospital';
+/* MC slip: may be sent after applying, within 24 hours; the backend (mcSlipCheck) tells the approver when it is late. Times are Malaysia time from the Sheet. */
+const slipName=r=>r.type==='hospital'?L('住院证明','hospital letter'):L('MC 单','MC slip');
+const SLIP_FROM=new Date(2026,11,23).getTime();   // same start date as MC_SLIP_FROM in Code.gs
+const noSlip=r=>needsDoc(r.type)&&!r.mc&&r.at>=SLIP_FROM&&(r.status==='pending'||r.status==='approved'||r.status==='cancel_req');
+const slipLate=r=>{const now=SHEET_DATA?stampMs(SHEET_DATA.today+' '+SHEET_DATA.time):Date.now();return now>=r.at+864e5;};
+const slipDue=r=>{const d=new Date(r.at+864e5);return dShort(d)+' '+hm(d.getTime());};
+const slipWhen=r=>slipLate(r)?L('已经超过 24 小时，请尽快上传','Over 24 hours, please upload now'):L(slipDue(r)+' 前要上传','Upload by '+slipDue(r));
+const slipBtn=r=>'<label class="slip-b">'+L('上传','Upload')+'<input type="file" accept="image/*,application/pdf" data-slip="'+esc(r.id)+'" aria-label="'+L('上传','Upload ')+slipName(r)+'"></label>';
 function check(){
   const f=st.form,u=st.user,out={days:0,errors:[],warns:[],after:null};
   if(!f.start||!f.end){out.errors.push({m:L('请先选日期。','Choose your dates first.')});return out;}
@@ -869,7 +882,7 @@ function check(){
     if(out.days>us.repl+back)out.errors.push({m:L('你的 replacement leave 不够：还有 '+fmtN(Math.max(us.repl+back,0))+' 天。','Not enough replacement leave: you have '+fmtN(Math.max(us.repl+back,0))+'.')});
   }
   if(tour&&!f.reason.trim())out.errors.push({m:L('请写团名或目的地。','Write the tour name or destination.')});
-  if(needsDoc(f.type)&&!f.mc&&!f.hadDoc)out.errors.push({m:f.type==='hospital'?L('请上传住院证明或 MC 的照片。','Please upload a photo of your hospital letter or MC.'):L('请上传 MC 的照片。','Please upload a photo of your MC.')});
+  if(needsDoc(f.type)&&!f.mc&&!f.hadDoc)out.warns.push(L('你还没附上 '+slipName(f)+'。可以先送出，但申请后 24 小时内要上传，不然系统会通知你的主管。','No '+slipName(f)+' attached yet. You can send this now, but upload it within 24 hours of applying or your approver will be alerted.'));
   if(f.type==='medical'&&us.mc-back+out.days>us.mcLimit)out.warns.push(L('这次会超过你今年 '+us.mcLimit+' 天的 MC，超出的部分 HR 会跟你确认。','This goes over your '+us.mcLimit+' days of MC this year. HR will check the extra days with you.'));
   if(needsDoc(f.type)&&us.hosp-back+out.days>60)out.warns.push(L('这次会超过一年 60 天的住院假（包括 MC），HR 会跟你确认。','This goes over the 60 days of hospitalisation leave a year (MC included). HR will check with you.'));
   return out;
@@ -908,7 +921,7 @@ function card(r,o){
   h+='<div class="rq-t">'+TYPE[r.type]+' · '+daysTxt(r)+'</div>';
   h+='<div class="rq-d">'+rangeTxt(r)+'</div>';
   if(r.reason)h+='<div class="quote">'+esc(r.reason)+'</div>';
-  if(needsDoc(r.type))h+='<div class="rq-d">'+(r.mc&&r.mc.url&&allow('mc')?'<a class="maplink" href="'+esc(r.mc.url)+'" target="_blank" rel="noopener">'+L('打开 MC 照片','Open MC photo')+'</a>':L('MC 已上传','MC uploaded'))+'</div>';
+  if(needsDoc(r.type))h+='<div class="rq-d">'+(r.mc&&r.mc.url&&allow('mc')?'<a class="maplink" href="'+esc(r.mc.url)+'" target="_blank" rel="noopener">'+L('打开 MC 照片','Open MC photo')+'</a>':r.mc?L('MC 已上传','MC uploaded'):noSlip(r)?'<b class="slip-w">'+L('还没上传 ','No ')+slipName(r)+L('',' yet')+'</b> · '+slipWhen(r):L('没有上传 ','No ')+slipName(r))+'</div>';
   h+=statusLine(r);
   if(r.note)h+='<div class="rq-d">'+L('备注：','Note: ')+esc(r.note)+'</div>';
   if(o.cancel&&r.status==='pending')h+='<div class="acts-mine"><button class="link" data-act="editReq" data-id="'+r.id+'">'+L('改日期','Change dates')+'</button><button class="link" data-act="cancel" data-id="'+r.id+'">'+L('取消这张申请','Cancel this request')+'</button></div>';
@@ -1142,6 +1155,7 @@ function vHome(){
   const nu=unread(u.u);
   if(nu)h+='<button class="nudge news" data-act="tab" data-tab="posts"><b class="num">'+nu+'</b><span>'+L('则新公告','new announcement'+(nu===1?'':'s'))+'</span><i>'+L('去看看 →','Read →')+'</i></button>';
   if(iso(TODAY)<'2027-01-01')h+='<button class="nudge fbn" data-act="fb"><span class="fbn-i">'+ic('chat',24)+'</span><span>'+L('MySavvy 测试期（到 31 Dec）：发现问题或有建议？','MySavvy is in testing until 31 Dec. Found a problem or have an idea?')+'</span><i>'+L('告诉我们 →','Tell us →')+'</i></button>';
+  mine.filter(noSlip).forEach(r=>{h+='<div class="nudge slip"><span>'+L('还没上传 '+slipName(r)+'（'+rangeTxt(r)+'）','Upload your '+slipName(r)+' ('+rangeTxt(r)+')')+'<small>'+slipWhen(r)+'</small></span>'+slipBtn(r)+'</div>';});
   h+=pushCard();
   h+=clockCard();
   h+='<section class="hero"><p class="hero-l">'+L('你的 Annual leave 还有','Annual leave you have left')+'</p><div class="hero-n num">'+fmtN(us.remain)+'<small>'+dayWord(us.remain)+'</small></div>'+dots(us)+'<p class="hero-f num">'+L('全年 '+fmtN(us.ent)+' 天 · 已用 '+fmtN(us.used)+' 天',fmtN(us.ent)+' days a year · '+fmtN(us.used)+' used')+(us.pend?L(' · '+fmtN(us.pend)+' 天等批准中',' · '+fmtN(us.pend)+' waiting for approval'):'')+'</p></section>';
@@ -1149,7 +1163,7 @@ function vHome(){
   const tiles=[['tour',L('我要带团','I am leading a tour'),L('不用批准 · 送出就记录','No approval needed · recorded straight away')],['annual',L('我想放假','I want time off'),L('Annual leave · 要提前 14 天申请','Annual leave · apply 14 days ahead')],['medical',L('我生病了','I am sick'),L('Medical leave · 上传 MC，不扣 annual leave','Medical leave · upload your MC, nothing deducted')],['emergency',L('临时有急事','Something urgent came up'),L('Emergency leave · 不用提前，从 annual leave 扣','Emergency leave · no notice, uses annual leave')]].concat(us.repl>0?[['replacement',L('用 replacement leave','Use replacement leave'),L('还有 '+fmtN(us.repl)+' 天 · 提前 '+REPL_NOTICE+' 天申请',fmtN(us.repl)+' left · apply '+REPL_NOTICE+' days ahead')]]:[]);
   h+='<section class="tiles">'+tiles.map(t=>'<button class="tile k-'+t[0]+'" data-act="start" data-type="'+t[0]+'"><span class="tile-i">'+ic(TICON[t[0]],28)+'</span><span class="tile-t"><b>'+t[1]+'</b><small>'+t[2]+'</small></span><span class="tile-a" aria-hidden="true">›</span></button>').join('')+'</section>';
   h+='<section class="stack"><h2>'+L('我的申请','My requests')+'</h2><div class="list">'+(mine.length?mine.map(r=>card(r,{cancel:true})).join(''):'<div class="empty">'+L('你还没有请过假。要请假的时候，点上面的按钮就可以。','You have not taken any leave yet. Use the buttons above when you need to.')+'</div>')+'</div></section>';
-  h+='<details class="rules"><summary>'+L('假期规则','Leave rules')+'</summary><ul><li>'+L('你每年有 '+fmtN(us.ent)+' 天 annual leave，要提前 14 天申请。','You have '+fmtN(us.ent)+' days of annual leave a year. Apply 14 days ahead.')+'</li><li>'+L('Emergency leave 不用提前申请，会从 annual leave 扣。','Emergency leave needs no notice and uses your annual leave.')+'</li><li>'+L('Medical leave 要上传 MC，不扣 annual leave。','Medical leave needs an MC photo and does not use annual leave.')+'</li><li>'+L('可以只请半天，算 0.5 天：上午 '+HALF_TIME.AM+'，下午 '+HALF_TIME.PM+'。','You can take half a day, counted as 0.5: morning '+HALF_TIME.AM+', afternoon '+HALF_TIME.PM+'.')+'</li><li>'+L('周末和公司的公共假期不算请假天数。','Weekends and company public holidays are not counted as leave days.')+'</li><li>'+L('MC 一年 '+us.mcLimit+' 天；住院假一年最多 60 天（包括 MC），要上传证明。','MC: '+us.mcLimit+' days a year. Hospitalisation: up to 60 days a year, MC included; upload proof.')+'</li><li>'+L('带团不用批准，送出就记录。','Tours need no approval; they are recorded straight away.')+'</li><li>'+L('还没批的申请可以改日期或取消；已经批的要主管同意才能取消。','You can change or cancel a request before it is approved. After approval, cancelling needs your approver\'s OK.')+'</li></ul></details>';
+  h+='<details class="rules"><summary>'+L('假期规则','Leave rules')+'</summary><ul><li>'+L('你每年有 '+fmtN(us.ent)+' 天 annual leave，要提前 14 天申请。','You have '+fmtN(us.ent)+' days of annual leave a year. Apply 14 days ahead.')+'</li><li>'+L('Emergency leave 不用提前申请，会从 annual leave 扣。','Emergency leave needs no notice and uses your annual leave.')+'</li><li>'+L('Medical leave 要上传 MC，不扣 annual leave。可以先申请，24 小时内补上传；超过了系统会通知主管。','Medical leave needs an MC photo and does not use annual leave. You can apply first and upload within 24 hours; after that your approver is alerted.')+'</li><li>'+L('可以只请半天，算 0.5 天：上午 '+HALF_TIME.AM+'，下午 '+HALF_TIME.PM+'。','You can take half a day, counted as 0.5: morning '+HALF_TIME.AM+', afternoon '+HALF_TIME.PM+'.')+'</li><li>'+L('周末和公司的公共假期不算请假天数。','Weekends and company public holidays are not counted as leave days.')+'</li><li>'+L('MC 一年 '+us.mcLimit+' 天；住院假一年最多 60 天（包括 MC），要上传证明。','MC: '+us.mcLimit+' days a year. Hospitalisation: up to 60 days a year, MC included; upload proof.')+'</li><li>'+L('带团不用批准，送出就记录。','Tours need no approval; they are recorded straight away.')+'</li><li>'+L('还没批的申请可以改日期或取消；已经批的要主管同意才能取消。','You can change or cancel a request before it is approved. After approval, cancelling needs your approver\'s OK.')+'</li></ul></details>';
   return h;
 }
 function vApply(){
@@ -1163,7 +1177,7 @@ function vApply(){
   h+='<div class="q"><h2><i>'+(n++)+'</i>'+L('哪一天？','Which day?')+'</h2><div class="chips">'+quick.map(q=>'<button type="button" class="chip" data-act="qd" data-d="'+q[0]+'" aria-pressed="'+(single&&f.start===q[0])+'">'+q[1]+'</button>').join('')+'</div>';
   h+='<div class="row2"><div class="field"><label for="f-start">'+L('从','From')+'</label><input id="f-start" type="date" data-f="start"'+(dMin?' min="'+dMin+'"':'')+' value="'+f.start+'"></div><div class="field"><label for="f-end">'+L('到','To')+'</label><input id="f-end" type="date" data-f="end" min="'+(f.start>dMin?f.start:dMin)+'" value="'+f.end+'"></div></div>';
   h+='<div class="seg" id="halfBox"'+(single&&f.type!=='tour'?'':' hidden')+'>'+[[null,L('全天','Full day')],['AM',L('上午','Morning')+'<small>'+HALF_TIME.AM+'</small>'],['PM',L('下午','Afternoon')+'<small>'+HALF_TIME.PM+'</small>']].map(o=>'<button type="button" data-act="half" data-half="'+(o[0]||'')+'" aria-pressed="'+(f.half===o[0])+'">'+o[1]+'</button>').join('')+'</div></div>';
-  if(needsDoc(f.type))h+='<div class="q"><h2><i>'+(n++)+'</i>'+(f.type==='hospital'?L('上传住院证明或 MC','Upload your hospital letter or MC'):L('上传 MC 照片','Upload your MC'))+'</h2>'+(f.hadDoc&&!f.mc?'<p class="hint">'+L('已经上传过了。要换的话再选一张。','Already uploaded. Pick a new one only to replace it.')+'</p>':'')+'<div class="file">'+(f.mc?'<b>'+esc(f.mc.name)+'</b><button type="button" class="ghost" data-act="mcClear">'+L('换一张','Replace')+'</button>':'<input id="f-mc" type="file" accept="image/*,application/pdf" aria-label="'+L('上传 MC','Upload MC')+'">')+'</div><p class="hint">'+L('照片存进公司的私人 Google Drive。只有 Baba、Hui Min、Nicholas 打得开，主管只知道你已经上传。','The photo is saved to the company\'s private Google Drive. Only Baba, Hui Min and Nicholas can open it; your manager only sees that you uploaded it.')+'</p></div>';
+  if(needsDoc(f.type))h+='<div class="q"><h2><i>'+(n++)+'</i>'+(f.type==='hospital'?L('上传住院证明或 MC','Upload your hospital letter or MC'):L('上传 MC 照片','Upload your MC'))+'</h2>'+(f.hadDoc&&!f.mc?'<p class="hint">'+L('已经上传过了。要换的话再选一张。','Already uploaded. Pick a new one only to replace it.')+'</p>':'')+'<div class="file">'+(f.mc?'<b>'+esc(f.mc.name)+'</b><button type="button" class="ghost" data-act="mcClear">'+L('换一张','Replace')+'</button>':'<input id="f-mc" type="file" accept="image/*,application/pdf" aria-label="'+L('上传 MC','Upload MC')+'">')+'</div><p class="hint">'+(f.hadDoc||f.mc?'':L('还没拿到？可以先送出，24 小时内在首页补上传。','Do not have it yet? Send first, then upload it from Home within 24 hours.')+'<br>')+L('照片存进公司的私人 Google Drive。只有 Baba、Hui Min、Nicholas 打得开，主管只知道你已经上传。','The photo is saved to the company\'s private Google Drive. Only Baba, Hui Min and Nicholas can open it; your manager only sees that you uploaded it.')+'</p></div>';
   h+='<div class="q"><h2><i>'+(n++)+'</i>'+(f.type==='emergency'?L('发生什么事？','What happened?'):f.type==='tour'?L('团名／目的地','Tour name or destination'):L('原因（可不填）','Reason (optional)'))+'</h2><div class="field"><textarea id="f-reason" data-f="reason" aria-label="'+L('原因','Reason')+'" placeholder="'+(f.type==='emergency'?L('例如：家里水管爆了','For example: a pipe burst at home'):f.type==='medical'?L('例如：发烧','For example: fever'):f.type==='tour'?L('例如：北海道 8 天 · JP1205','For example: Hokkaido 8D · JP1205'):L('例如：家庭旅行','For example: family trip'))+'">'+esc(f.reason)+'</textarea></div></div>';
   h+='<div class="sum" id="sum">'+summaryHTML(st.touched)+'</div><button class="primary" type="submit">'+(f.editId?L('储存修改','Save changes'):f.type==='tour'?L('记录带团','Record tour'):L('送出申请','Send request'))+'</button></form>';
   return h;
@@ -1178,7 +1192,7 @@ function waButtons(d){
 }
 function vDone(){
   const d=st.done;
-  return '<section class="done"><div class="done-i">'+ic('check',64)+'</div><h1>'+(d.tour?L('记录好了','Recorded'):d.auto?L('批准了','Approved'):L('送出去了','Sent'))+'</h1><p>'+(d.tour?L('带团已经记录，日历上看得到。','Your tour is recorded and shows on the calendar.'):d.auto?L('你的申请已经自动批准，记录好了。','Your request was approved automatically and recorded.'):L('已经送给 '+esc(d.ap)+'，也发了 email 给他们。批准或不批准，你会收到 email，登入 MySavvy 也看得到。','It has gone to '+esc(d.ap)+' by email too. You will get an email when it is decided.'))+'</p>'+(d.auto?'':waButtons(d))+'<button class="primary" data-act="doneHome">'+L('回首页','Back to home')+'</button></section>';
+  return '<section class="done"><div class="done-i">'+ic('check',64)+'</div><h1>'+(d.tour?L('记录好了','Recorded'):d.auto?L('批准了','Approved'):L('送出去了','Sent'))+'</h1><p>'+(d.tour?L('带团已经记录，日历上看得到。','Your tour is recorded and shows on the calendar.'):d.auto?L('你的申请已经自动批准，记录好了。','Your request was approved automatically and recorded.'):L('已经送给 '+esc(d.ap)+'，也发了 email 给他们。批准或不批准，你会收到 email，登入 MySavvy 也看得到。','It has gone to '+esc(d.ap)+' by email too. You will get an email when it is decided.'))+'</p>'+(d.noSlip?'<div class="note warn">'+L('记得在 24 小时内回首页上传 '+d.noSlip+'，不然系统会通知你的主管。','Remember to upload your '+d.noSlip+' from Home within 24 hours, or your approver will be alerted.')+'</div>':'')+(d.auto?'':waButtons(d))+'<button class="primary" data-act="doneHome">'+L('回首页','Back to home')+'</button></section>';
 }
 function apCard(r,team){
   const s=byU[r.u],us=usage(r.u);
@@ -1188,6 +1202,7 @@ function apCard(r,team){
   h+='<p class="ap-d num">'+rangeTxt(r)+'</p>';
   if(r.reason)h+='<p class="quote">'+esc(r.reason)+'</p>';
   if(cx)h+='<p class="fact">'+L('同意的话，这个假就取消，天数会退回去。','If you agree, the leave is cancelled and the days go back.')+'</p>';
+  else if(noSlip(r))h+='<p class="clash">'+L('还没上传 '+slipName(r)+(slipLate(r)?'，已经超过 24 小时。':'，'+slipDue(r)+' 前要交。'),'No '+slipName(r)+' yet'+(slipLate(r)?', over 24 hours since applying.':', due by '+slipDue(r)+'.'))+'</p><p class="fact">'+L('今年 MC 已用 '+fmtN(us.mc)+' / '+us.mcLimit+' 天。','MC used this year: '+fmtN(us.mc)+' of '+us.mcLimit+'.')+'</p>';
   else if(needsDoc(r.type))h+='<p class="fact">'+(r.type==='hospital'?L('住院证明已上传。','Hospital letter uploaded.'):L('MC 已上传。','MC uploaded.'))+L(' 今年 MC 已用 '+fmtN(us.mc)+' / '+us.mcLimit+' 天。',' MC used this year: '+fmtN(us.mc)+' of '+us.mcLimit+'.')+'</p>';
   else if(r.type==='replacement')h+='<p class="fact num">'+L(esc(s.nick)+' 的 replacement leave 还有 '+fmtN(us.repl)+' 天（已扣掉这张）。',esc(s.nick)+' has '+fmtN(us.repl)+' replacement '+dayWord(us.repl)+' left (after this one).')+'</p>';
   else{const af=us.remain-r.days;h+='<p class="fact num">'+(af>=0?L('批准后 '+esc(s.nick)+' 还剩 '+fmtN(af)+' 天 annual leave。','After approval '+esc(s.nick)+' has '+fmtN(af)+' '+dayWord(af)+' of annual leave left.'):L('批准后 '+esc(s.nick)+' 会超出 annual leave '+fmtN(-af)+' 天。','After approval '+esc(s.nick)+' is '+fmtN(-af)+' '+dayWord(-af)+' over their annual leave.'))+'</p>';}
@@ -1432,7 +1447,7 @@ function helpSecs(){
     tip:L('只是记录，不算迟到早退。请假的日子不用打卡。','A record only, no late marks. No check-in on leave days.')});
   H.push({c:'annual',i:'plus',t:L('请假','Apply for leave'),s:[
     [L('首页按对应的格子：我想放假 / 我生病了 / 临时有急事 / 我要带团。','On Home tap the box that fits: time off, sick, urgent, or a tour.')],
-    [L('选日期（可以只请半天），生病要拍 MC 照片上传。','Pick the dates (half days are fine). For sick leave, upload a photo of your MC.')],
+    [L('选日期（可以只请半天），生病要上传 MC 照片；还没拿到可以先送出，24 小时内在首页补上传，不然会通知主管。','Pick the dates (half days are fine). For sick leave, upload a photo of your MC. No MC yet? Send first and upload it from Home within 24 hours, or your approver is alerted.')],
     [L('按「送出申请」，主管会收到 email。','Tap Send. Your approver gets an email.')]],
     tip:L('Annual leave 要提前 '+NOTICE+' 天申请。周末和公共假期不扣。','Annual leave needs '+NOTICE+' days notice. Weekends and holidays are not counted.')});
   H.push({c:'emg',i:'list',t:L('看结果 / 改 / 取消','Check, change or cancel'),s:[
@@ -1443,7 +1458,7 @@ function helpSecs(){
   if(boss){
   H.push({boss:1,c:'ok',i:'tick',t:L('批假（主管）','Approving leave (managers)'),s:[
     [L('有人申请，你会收到通知，下面多一个「批准」。','When someone applies you get a notice and an Approve tab appears.')],
-    [L('看日期、原因和 MC，按「批准」或「不批准」。','Check the dates, reason and MC, then tap Approve or Reject.')],
+    [L('看日期、原因和 MC，按「批准」或「不批准」。同事申请后 24 小时还没上传 MC，你会收到通知和 email。','Check the dates, reason and MC, then tap Approve or Reject. If the MC is not uploaded within 24 hours of applying, you get a notice and an email.')],
     [L('团队打卡在「打卡」页，可以下载每月 Excel。','Team check-ins are in the Check-in tab, with a monthly Excel.')]]});
   }
   if(hr){
@@ -1537,6 +1552,8 @@ const TOUR=()=>[
 /* ---------- 新功能 alert: shown once per person after an update ----------
    EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) ONLY for important changes staff must know (Baba 2026-12-12: not every fix), add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
+  {v:'2026-12-23.2',items:[
+    ['clock',L('MC 单要在 24 小时内上传','Upload your MC within 24 hours'),L('生病可以先申请 Medical leave，还没拿到 MC 单也可以送出。申请后 24 小时内在首页按「上传」补交；超过 24 小时，系统会通知你的主管。','You can now apply for Medical leave before you have the MC slip. Tap Upload on Home within 24 hours of applying. After 24 hours, your approver is alerted.')]]},
   {v:'2026-12-17.4',items:[
     ['moon',L('可以换黑色画面了','New: dark mode'),L('按右上角的 🌙 月亮，MySavvy 就变黑色；再按 ☀️ 太阳就回原来的白色。你的手机会记住你的选择。','Tap the 🌙 moon at the top right to switch MySavvy to dark. Tap the ☀️ sun to go back to light. Your phone remembers your choice.')]]},
   {v:'2026-12-17',items:[
@@ -1737,6 +1754,12 @@ function fileToB64(file){
     img.src=url;
   });
 }
+async function slipUp(id,file){
+  let mc;st.flash=null;
+  try{mc=await fileToB64(file);}catch(err){st.flash={k:'bad',t:L('读不到这张 MC 照片，请换一张。','Could not read that MC photo. Try another one.')};render();return;}
+  const r=await act('mcUp',{id:id,mc:mc},function(){st.flash={k:'ok',t:L('上传好了，谢谢！','Uploaded, thank you!')};});
+  if(r&&r.ok)window.scrollTo(0,0);
+}
 function refreshSum(){const el=document.getElementById('sum');if(el)el.innerHTML=summaryHTML(st.touched);}
 
 async function forgotSend(){
@@ -1848,7 +1871,7 @@ document.addEventListener('submit',async function(e){
       if(r&&r.ok)window.scrollTo(0,0);
       return;
     }
-    const r=await act('apply',{leave:{type:T[f.type],start:f.start,end:f.end,half:f.start===f.end?f.half:null,reason:f.reason.trim(),mc:mc}},function(){st.form=null;st.touched=false;st.flash=null;st.done={auto:auto,tour:f.type==='tour',ap:apNames(u),typeName:f.type==='tour'?'带团 Tour':T[f.type]+' leave',when:f.start===f.end?f.start+(f.half?' '+halfTxt(f.half):''):f.start+' → '+f.end};st.tab='done';});
+    const r=await act('apply',{leave:{type:T[f.type],start:f.start,end:f.end,half:f.start===f.end?f.half:null,reason:f.reason.trim(),mc:mc}},function(){st.form=null;st.touched=false;st.flash=null;st.done={auto:auto,noSlip:needsDoc(f.type)&&!mc?slipName(f):'',tour:f.type==='tour',ap:apNames(u),typeName:f.type==='tour'?'带团 Tour':T[f.type]+' leave',when:f.start===f.end?f.start+(f.half?' '+halfTxt(f.half):''):f.start+' → '+f.end};st.tab='done';});
     if(r&&r.ok)window.scrollTo(0,0);
   }
 });
@@ -1933,6 +1956,7 @@ document.addEventListener('change',function(e){
   if(e.target.id==='fb-shot'&&e.target.files&&e.target.files[0]&&st.fb){fbKeep();const fl=e.target.files[0],vid=/^video\//.test(fl.type)||/\.(mov|mp4|m4v|webm|3gp)$/i.test(fl.name);
     if(vid&&fl.size>50*1048576){st.fb.shot=null;st.fb.err=L('这个 video 有 '+(fl.size/1048576).toFixed(0)+' MB，最多 50 MB。请录短一点，或剪掉前后。','That video is '+(fl.size/1048576).toFixed(0)+' MB; the limit is 50 MB. Record a shorter one or trim it.');render();return;}
     st.fb.shot={name:fl.name,file:fl,vid:vid};st.fb.err='';render();return;}
+  if(e.target.dataset&&e.target.dataset.slip&&e.target.files&&e.target.files[0]&&!st.busy){slipUp(e.target.dataset.slip,e.target.files[0]);return;}
   if(e.target.id==='f-mc'&&e.target.files&&e.target.files[0]){const fl=e.target.files[0];st.form.mc={name:fl.name,file:fl};st.touched=true;render();}
 });
 render();
