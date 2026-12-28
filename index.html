@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>MySavvy</title>
-<meta name="mysavvy-build" content="2026-12-23.2">
+<meta name="mysavvy-build" content="2026-12-28.1">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
@@ -718,7 +718,7 @@ function pushCard(){
   if(s!=='off'&&s!=='ios')return '';
   const later=LS('mysavvy-pushlater-'+u.u);if(later&&later>iso(TODAY))return '';
   const boss=reportsOf(u.u).length>0;
-  const what=boss?L('有人请假、批假结果、7pm 还没 Check out，手机会马上通知你。','Get a phone alert when someone applies for leave, when your leave is decided, and at 7pm if you forgot to check out.'):L('批假结果、7pm 还没 Check out，手机会马上通知你。','Get a phone alert when your leave is decided, and at 7pm if you forgot to check out.');
+  const what=boss?L('早上提醒你 Check in；有人请假、批假结果、7pm 还没 Check out，手机也会通知你。','Get a morning reminder to check in, plus an alert when someone applies for leave, when your leave is decided, and at 7pm if you forgot to check out.'):L('早上提醒你 Check in；批假结果、7pm 还没 Check out，手机也会通知你。','Get a morning reminder to check in, plus an alert when your leave is decided and at 7pm if you forgot to check out.');
   return '<section class="pushc"><span class="pushc-i">'+ic('bell',24)+'</span><div><b>'+L('开启手机通知','Turn on phone notifications')+'</b><p>'+(s==='ios'?L('iPhone 要先把 MySavvy 加到主画面，从主画面的 icon 打开，才可以收通知。','On iPhone, first add MySavvy to your home screen and open it from that icon. Then you can turn on notifications.'):what)+'</p><div class="acts">'+
     (s==='ios'?'<button class="btn yes" data-act="help">'+L('看步骤','Show me how')+'</button>':'<button class="btn yes" data-act="pushOn">🔔 '+L('开启通知','Turn on')+'</button>')+
     '<button class="btn" data-act="pushLater">'+L('以后再说','Later')+'</button></div></div></section>';
@@ -1436,7 +1436,7 @@ function helpSecs(){
     /HUAWEI|HONOR|HarmonyOS|HMSCore/i.test(navigator.userAgent)?[[L('Huawei：用「华为浏览器」打开 → ⋮ →「添加到桌面」。','Huawei: open in Huawei Browser → ⋮ → Add to home screen.')]]:
     [[L('Android：用 Chrome 打开 → 右上角 ⋮ →「安装应用」。','Android: open in Chrome → ⋮ → Install app.')]]).concat([
     [L('以后按主画面的红色 MySavvy icon 打开。','From now on, open it from the red MySavvy icon.')],
-    [L('首页按「🔔 开启通知」→「允许」。请假结果、忘记 Check out 都会通知你。','On Home tap 🔔 Turn on → Allow. You will be told about leave decisions and a forgotten check-out.')]]),
+    [L('首页按「🔔 开启通知」→「允许」。早上会提醒你 Check in，请假结果、忘记 Check out 也会通知你。','On Home tap 🔔 Turn on → Allow. You get a morning reminder to check in, and alerts for leave decisions and a forgotten check-out.')]]),
     tip:ps==='on'?L('这部手机的通知已经开了 ✅','Notifications are on for this phone ✅'):ps==='denied'?L('之前按了「不允许」：去手机设定 → 通知，允许 MySavvy，再回来开启。','You blocked them before: allow MySavvy in phone Settings → Notifications, then come back.'):'',
     btn:ps==='off'});
   if(staff){
@@ -1459,7 +1459,7 @@ function helpSecs(){
   H.push({boss:1,c:'ok',i:'tick',t:L('批假（主管）','Approving leave (managers)'),s:[
     [L('有人申请，你会收到通知，下面多一个「批准」。','When someone applies you get a notice and an Approve tab appears.')],
     [L('看日期、原因和 MC，按「批准」或「不批准」。同事申请后 24 小时还没上传 MC，你会收到通知和 email。','Check the dates, reason and MC, then tap Approve or Reject. If the MC is not uploaded within 24 hours of applying, you get a notice and an email.')],
-    [L('团队打卡在「打卡」页，可以下载每月 Excel。','Team check-ins are in the Check-in tab, with a monthly Excel.')]]});
+    [L('工作天早上 10 点，还没 Check in 的 team 名单会发通知和 email 给你，方便的话问一声就好。团队打卡在「打卡」页，可以下载每月 Excel。','At 10am on working days you get a notice and an email listing who in your team has not checked in; a quick friendly check is enough. Team check-ins are in the Check-in tab, with a monthly Excel.')]]});
   }
   if(hr){
   H.push({boss:1,c:'annual',i:'people',t:L('HR / 管理','HR and admin'),s:[
@@ -1552,6 +1552,8 @@ const TOUR=()=>[
 /* ---------- 新功能 alert: shown once per person after an update ----------
    EVERY UPDATE: (0) bump the mysavvy-build meta tag, (1) add the steps to the 使用说明 guide (helpSecs / FAQ) and (2) ONLY for important changes staff must know (Baba 2026-12-12: not every fix), add a new entry at the TOP of NEWS (v = date, newest first). Each person sees it once after signing in. */
 const NEWS=()=>[
+  {v:'2026-12-28.1',items:[
+    ['bell',L('早上会提醒你 Check in','Morning reminder to check in'),L('工作天 8:55am 手机会提醒你 Check in；9:30am 还没按，会再提醒一次（没开手机通知的，会收到 email）。请假、带团的日子不会提醒。10am 还没 Check in 的名单会给主管。想收手机通知，在首页按「🔔 开启通知」。','On working days your phone reminds you to check in at 8:55am, and again at 9:30am if you have not (by email if phone notifications are off). No reminders when you are on leave or on tour. At 10am, managers see who in their team has not checked in. For phone reminders, tap 🔔 Turn on on Home.')]]},
   {v:'2026-12-23.2',items:[
     ['clock',L('MC 单要在 24 小时内上传','Upload your MC within 24 hours'),L('生病可以先申请 Medical leave，还没拿到 MC 单也可以送出。申请后 24 小时内在首页按「上传」补交；超过 24 小时，系统会通知你的主管。','You can now apply for Medical leave before you have the MC slip. Tap Upload on Home within 24 hours of applying. After 24 hours, your approver is alerted.')]]},
   {v:'2026-12-17.4',items:[
